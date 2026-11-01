@@ -1,1 +1,153 @@
-# Laundry
+# Laundry Jemur: aplikasi Flutter + Supabase
+
+Aplikasi kasir laundry untuk mencatat transaksi (tambah, lihat, edit, hapus),
+memantau status cucian dengan timer, dan mengirim nota ke WhatsApp.
+Datanya disimpan di **Supabase** (database PostgreSQL di internet), jadi bisa
+dipakai di beberapa HP sekaligus dan tidak hilang kalau HP rusak.
+
+```
+jemur_laundry/
+├── supabase/
+│   ├── migrations/0001_skema_laundry.sql   ← tabel, aturan keamanan, data awal
+│   └── contoh_data.sql                     ← (opsional) 4 transaksi contoh
+├── lib/
+│   ├── main.dart                 ← titik awal aplikasi + cek login
+│   ├── config.dart               ← TEMPAT MENGISI URL & KUNCI SUPABASE
+│   ├── theme.dart                ← warna & font sesuai desain
+│   ├── models/models.dart        ← bentuk data (Transaksi, Layanan, dll.)
+│   ├── data/laundry_repository.dart  ← semua perintah ke database
+│   ├── utils/format.dart         ← format Rupiah, tanggal, durasi
+│   ├── widgets/                  ← kartu nota & timeline status
+│   └── screens/                  ← Login, Beranda, Riwayat, Detail, Form
+└── test/widget_test.dart
+```
+
+---
+
+## Bagian A. Menyiapkan Supabase (sekali saja, ±15 menit)
+
+### 1. Buat project
+1. Buka **supabase.com** → Sign in (bisa pakai akun GitHub/Google).
+2. Klik **New project**. Isi nama `laundry-jemur`, buat **Database Password**
+   (simpan baik-baik), pilih **Region: Southeast Asia (Singapore)** supaya cepat.
+3. Tunggu sampai project selesai dibuat (1–2 menit).
+
+### 2. Buat tabel dan aturan keamanan
+1. Di menu kiri, buka **SQL Editor** → **New query**.
+2. Buka file `supabase/migrations/0001_skema_laundry.sql`, salin **seluruh**
+   isinya, tempel, lalu klik **Run**. Harus muncul "Success. No rows returned".
+3. (Opsional) Ulangi dengan isi `supabase/contoh_data.sql` kalau ingin ada data
+   contoh untuk dicoba.
+4. Cek di **Table Editor**: harus ada tabel `layanan`, `durasi`, `pelanggan`,
+   `transaksi`.
+
+File SQL ini aman dijalankan ulang; tabel yang sudah ada tidak akan terhapus.
+
+### 3. Buat akun untuk pemilik/kasir
+1. Buka **Authentication → Users → Add user → Create new user**.
+2. Isi email dan kata sandi, **centang "Auto Confirm User"**, lalu simpan.
+3. Akun ini yang dipakai untuk masuk di aplikasi. Buat satu akun per kasir.
+
+### 4. Matikan pendaftaran umum (PENTING)
+Semua akun yang login boleh membaca dan mengubah data toko. Supaya orang asing
+tidak bisa mendaftar sendiri:
+**Authentication → Sign In / Providers** (di versi lama: *Settings*) →
+matikan **Allow new users to sign up** → Save.
+
+### 5. Ambil alamat dan kunci
+Buka **Project Settings → API** (di versi baru: **Data API** dan **API Keys**):
+- **Project URL**, contoh `https://abcdxyz.supabase.co`
+- **anon public key** (atau **publishable key** yang diawali `sb_publishable_`)
+
+Jangan pakai **service_role / secret key** di aplikasi. Kunci itu bisa
+melewati semua aturan keamanan.
+
+---
+
+## Bagian B. Menjalankan aplikasi Flutter
+
+### 1. Pasang Flutter
+Ikuti panduan resmi di **docs.flutter.dev/get-started/install** (pilih Windows
+dan Android). Cek dengan perintah `flutter doctor`.
+
+### 2. Lengkapi folder Android/iOS
+Folder ini hanya berisi kode aplikasi. Buka terminal **di dalam folder
+`jemur_laundry`**, lalu jalankan:
+
+```bash
+flutter create --org com.jemur --project-name jemur_laundry .
+flutter pub get
+```
+
+Perintah pertama hanya menambahkan file yang belum ada (folder `android/`,
+`ios/`, dll.); kode di `lib/` tidak ditimpa.
+
+### 3. Izin internet & WhatsApp di Android
+Buka `android/app/src/main/AndroidManifest.xml`, lalu:
+
+- Tepat di atas baris `<application`, tambahkan:
+  ```xml
+  <uses-permission android:name="android.permission.INTERNET"/>
+  ```
+- Di dalam bagian `<queries>` (kalau belum ada, buat sebelum `</manifest>`):
+  ```xml
+  <queries>
+      <intent>
+          <action android:name="android.intent.action.VIEW" />
+          <data android:scheme="https" />
+      </intent>
+  </queries>
+  ```
+
+### 4. Isi alamat & kunci Supabase
+Buka `lib/config.dart`, ganti `ISI_PROJECT_URL_DI_SINI` dan
+`ISI_ANON_KEY_DI_SINI` dengan nilai dari langkah A5.
+
+Cara lain tanpa mengubah file (lebih aman kalau kode diunggah ke GitHub):
+```bash
+flutter run --dart-define=SUPABASE_URL=https://abcdxyz.supabase.co --dart-define=SUPABASE_ANON_KEY=kunci_anon_anda
+```
+
+### 5. Jalankan
+Sambungkan HP Android (aktifkan *USB debugging*) atau buka emulator, lalu:
+```bash
+flutter run
+```
+Masuk dengan akun dari langkah A3.
+
+---
+
+## Cara kerjanya
+
+| Di aplikasi | Yang terjadi di Supabase |
+|---|---|
+| Simpan transaksi baru | Fungsi `simpan_transaksi` membuat/memakai ulang pelanggan (berdasarkan nomor WA), lalu membuat nota dengan nomor urut otomatis |
+| Harga & total | Disalin dari tabel `layanan` + `durasi` saat nota dibuat, jadi riwayat tidak berubah kalau harga dinaikkan |
+| Timer "sisa waktu" | `target_selesai_at` = waktu masuk + jam pengerjaan (Reguler 48 jam, Express 24, Kilat 6) |
+| Tandai selesai / diambil | Kolom `status` diubah; waktu `selesai_at` / `diambil_at` dicatat otomatis |
+| Beranda | Fungsi `ringkasan_hari_ini` menghitung nota masuk, siap diambil, dan uang masuk hari ini (WIB) |
+| HP kasir lain menambah nota | Daftar ikut ter-update (fitur Realtime) |
+| Orang tanpa login | Ditolak oleh aturan Row Level Security |
+
+### Mengubah harga atau menambah layanan
+Buka **Table Editor → layanan** (atau **durasi**), ubah kolom `harga` /
+`biaya_tambah`, atau tambah baris baru. Aplikasi otomatis memakai daftar terbaru.
+Set `aktif` = false untuk menyembunyikan layanan tanpa menghapusnya.
+
+### Tabel
+- **layanan**: kode, nama, harga per satuan, satuan (kg/pcs)
+- **durasi**: Reguler/Express/Kilat, jam pengerjaan, biaya tambahan per satuan
+- **pelanggan**: nama, nomor WA (unik)
+- **transaksi**: nomor nota, pelanggan, layanan, durasi, jumlah, total,
+  status (dicuci/selesai/diambil), lunas, catatan, waktu masuk/target/selesai/diambil
+- **v_transaksi** (view): transaksi + nama & nomor pelanggan, dipakai aplikasi
+
+---
+
+## Tahap berikutnya (belum dibuat)
+- Halaman **Pelanggan** (daftar & riwayat per pelanggan)
+- Halaman **Laporan** (pendapatan harian/bulanan, ekspor Excel)
+- Peran **pemilik vs kasir** (misalnya kasir tidak boleh menghapus nota)
+- Login dengan akun Google, lewat Google Cloud Console (OAuth) + Supabase Auth
+- Notifikasi ke HP saat cucian lewat target, lewat Firebase Cloud Messaging
+- Cetak struk ke printer bluetooth

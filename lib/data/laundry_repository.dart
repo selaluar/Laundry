@@ -1,0 +1,137 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../config.dart';
+import '../models/models.dart';
+
+/// Semua komunikasi aplikasi dengan database Supabase ada di sini.
+/// Layar-layar cukup memanggil fungsi di kelas ini.
+class LaundryRepository {
+  LaundryRepository([SupabaseClient? client]) : _db = client ?? Supabase.instance.client;
+
+  final SupabaseClient _db;
+
+  // ---------- Master data ----------
+
+  Future<List<Layanan>> daftarLayanan() async {
+    final rows = await _db.from('layanan').select().eq('aktif', true).order('urutan');
+    return rows.map(Layanan.fromMap).toList();
+  }
+
+  Future<List<Durasi>> daftarDurasi() async {
+    final rows = await _db.from('durasi').select().eq('aktif', true).order('urutan');
+    return rows.map(Durasi.fromMap).toList();
+  }
+
+  Future<List<Pelanggan>> daftarPelanggan() async {
+    final rows = await _db.from('pelanggan').select('id, nama, no_wa').order('nama');
+    return rows.map(Pelanggan.fromMap).toList();
+  }
+
+  // ---------- Transaksi: baca ----------
+
+  /// filter: 'semua' | 'dicuci' | 'selesai' | 'diambil' | 'belum'
+  Future<List<Transaksi>> daftarTransaksi({
+    String filter = 'semua',
+    String cari = '',
+    int batas = 200,
+  }) async {
+    var query = _db.from('v_transaksi').select();
+
+    switch (filter) {
+      case 'dicuci':
+      case 'selesai':
+      case 'diambil':
+        query = query.eq('status', filter);
+      case 'belum':
+        query = query.eq('lunas', false);
+    }
+
+    // buang karakter yang punya arti khusus di filter PostgREST
+    final kata = cari.replaceAll(RegExp(r'[,()*%\\]'), ' ').trim();
+    if (kata.isNotEmpty) {
+      final angka = kata.replaceAll(RegExp(r'\D'), '');
+      final syarat = <String>[
+        'nama_pelanggan.ilike.*$kata*',
+        'nota.ilike.*$kata*',
+        if (angka.isNotEmpty) 'no_wa_angka.ilike.*$angka*',
+      ];
+      query = query.or(syarat.join(','));
+    }
+
+    final rows = await query.order('no_nota', ascending: false).limit(batas);
+    return rows.map(Transaksi.fromMap).toList();
+  }
+
+  Future<Transaksi?> ambilTransaksi(String id) async {
+    final row = await _db.from('v_transaksi').select().eq('id', id).maybeSingle();
+    return row == null ? null : Transaksi.fromMap(row);
+  }
+
+  Future<Ringkasan> ringkasanHariIni() async {
+    final rows = await _db.rpc('ringkasan_hari_ini', params: {'p_zona': AppConfig.zonaWaktu});
+    final list = (rows as List).cast<Map<String, dynamic>>();
+    return list.isEmpty
+        ? const Ringkasan(notaMasuk: 0, siapDiambil: 0, uangMasuk: 0)
+        : Ringkasan.fromMap(list.first);
+  }
+
+  // ---------- Transaksi: tambah / edit ----------
+
+  /// Membuat transaksi baru (id null) atau mengedit transaksi (id diisi).
+  /// Pelanggan otomatis dibuat atau dipakai ulang berdasarkan nomor WA.
+  Future<Transaksi> simpanTransaksi({
+    String? id,
+    required String nama,
+    required String noWa,
+    required int layananId,
+    required int durasiId,
+    required double jumlah,
+    required bool lunas,
+    String? catatan,
+  }) async {
+    final hasil = await _db.rpc('simpan_transaksi', params: {
+      'p_nama': nama,
+      'p_no_wa': noWa,
+      'p_layanan_id': layananId,
+      'p_durasi_id': durasiId,
+      'p_jumlah': jumlah,
+      'p_lunas': lunas,
+      'p_catatan': catatan,
+      'p_id': id,
+    });
+    return Transaksi.fromMap(Map<String, dynamic>.from(hasil as Map));
+  }
+
+  // ---------- Transaksi: ubah status / lunas / hapus ----------
+
+  /// Waktu selesai & diambil dicatat otomatis oleh database.
+  Future<void> ubahStatus(String id, StatusCucian status) async {
+    await _db.from('transaksi').update({'status': status.name}).eq('id', id);
+  }
+
+  Future<void> tandaiLunas(String id) async {
+    await _db.from('transaksi').update({'lunas': true}).eq('id', id);
+  }
+
+  Future<void> hapusTransaksi(String id) async {
+    await _db.from('transaksi').delete().eq('id', id);
+  }
+
+  // ---------- Realtime ----------
+
+  /// Memanggil [onBerubah] setiap ada transaksi ditambah, diubah, atau dihapus
+  /// (misalnya oleh kasir lain). Panggil `removeChannel` saat tidak dipakai.
+  RealtimeChannel pantauTransaksi(void Function() onBerubah) {
+    return _db
+        .channel('transaksi-${DateTime.now().microsecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'transaksi',
+          callback: (_) => onBerubah(),
+        )
+        .subscribe();
+  }
+
+  Future<void> berhentiPantau(RealtimeChannel channel) => _db.removeChannel(channel);
+}

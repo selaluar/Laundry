@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../theme.dart';
+
+/// Masuk dengan email & kata sandi akun pemilik/kasir.
+/// Akun dibuat di Supabase: Authentication > Users > Add user.
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _email = TextEditingController();
+  final _sandi = TextEditingController();
+  bool _memuat = false;
+  String? _galat;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _sandi.dispose();
+    super.dispose();
+  }
+
+  Future<void> _masuk() async {
+    if (_email.text.trim().isEmpty || _sandi.text.isEmpty) {
+      setState(() => _galat = 'Isi email dan kata sandi dulu.');
+      return;
+    }
+    setState(() {
+      _memuat = true;
+      _galat = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: _email.text.trim(),
+        password: _sandi.text,
+      );
+    } on AuthException catch (e) {
+      setState(() => _galat = e.message == 'Invalid login credentials'
+          ? 'Email atau kata sandi salah.'
+          : e.message);
+    } catch (_) {
+      setState(() => _galat = 'Tidak bisa terhubung. Periksa koneksi internet.');
+    } finally {
+      if (mounted) setState(() => _memuat = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 64, 20, 24),
+          children: [
+            const Text('Laundry Jemur', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            const Text('Masuk untuk mencatat dan melihat transaksi.',
+                style: TextStyle(fontSize: 15, color: Warna.redup)),
+            const SizedBox(height: 32),
+            const Text('Email', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 16),
+            const Text('Kata sandi', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: _sandi,
+              obscureText: true,
+              autofillHints: const [AutofillHints.password],
+              onSubmitted: (_) => _masuk(),
+            ),
+            if (_galat != null) ...[
+              const SizedBox(height: 12),
+              Text(_galat!, style: const TextStyle(color: Warna.merah, fontSize: 14)),
+            ],
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _memuat ? null : _masuk,
+              child: _memuat
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                  : const Text('Masuk'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

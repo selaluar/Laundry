@@ -1,0 +1,178 @@
+/// Model data yang cocok dengan tabel & view di Supabase.
+library;
+
+enum StatusCucian {
+  dicuci('Dicuci'),
+  selesai('Selesai'),
+  diambil('Diambil');
+
+  const StatusCucian(this.label);
+  final String label;
+
+  static StatusCucian dari(String nilai) =>
+      StatusCucian.values.firstWhere((s) => s.name == nilai, orElse: () => StatusCucian.dicuci);
+}
+
+class Layanan {
+  const Layanan({
+    required this.id,
+    required this.kode,
+    required this.nama,
+    required this.harga,
+    required this.satuan,
+  });
+
+  final int id;
+  final String kode;
+  final String nama;
+  final int harga;
+  final String satuan; // 'kg' atau 'pcs'
+
+  factory Layanan.fromMap(Map<String, dynamic> m) => Layanan(
+        id: (m['id'] as num).toInt(),
+        kode: m['kode'] as String,
+        nama: m['nama'] as String,
+        harga: (m['harga'] as num).toInt(),
+        satuan: m['satuan'] as String,
+      );
+}
+
+class Durasi {
+  const Durasi({
+    required this.id,
+    required this.kode,
+    required this.nama,
+    required this.jam,
+    required this.biayaTambah,
+  });
+
+  final int id;
+  final String kode;
+  final String nama;
+  final int jam;
+  final int biayaTambah;
+
+  /// 48 -> "2 hari", 6 -> "6 jam"
+  String get lama => jam % 24 == 0 ? '${jam ~/ 24} hari' : '$jam jam';
+
+  factory Durasi.fromMap(Map<String, dynamic> m) => Durasi(
+        id: (m['id'] as num).toInt(),
+        kode: m['kode'] as String,
+        nama: m['nama'] as String,
+        jam: (m['jam'] as num).toInt(),
+        biayaTambah: (m['biaya_tambah'] as num).toInt(),
+      );
+}
+
+class Pelanggan {
+  const Pelanggan({required this.id, required this.nama, this.noWa});
+
+  final String id;
+  final String nama;
+  final String? noWa;
+
+  factory Pelanggan.fromMap(Map<String, dynamic> m) => Pelanggan(
+        id: m['id'] as String,
+        nama: m['nama'] as String,
+        noWa: m['no_wa'] as String?,
+      );
+}
+
+class Transaksi {
+  const Transaksi({
+    required this.id,
+    required this.noNota,
+    required this.nota,
+    required this.pelangganId,
+    required this.namaPelanggan,
+    required this.noWa,
+    required this.layananId,
+    required this.namaLayanan,
+    required this.satuan,
+    required this.hargaSatuan,
+    required this.durasiId,
+    required this.namaDurasi,
+    required this.durasiJam,
+    required this.biayaTambah,
+    required this.jumlah,
+    required this.total,
+    required this.status,
+    required this.lunas,
+    required this.catatan,
+    required this.masukAt,
+    required this.targetSelesaiAt,
+    required this.selesaiAt,
+    required this.diambilAt,
+  });
+
+  final String id;
+  final int noNota;
+  final String nota; // "0127"
+  final String pelangganId;
+  final String namaPelanggan;
+  final String? noWa;
+  final int layananId;
+  final String namaLayanan;
+  final String satuan;
+  final int hargaSatuan;
+  final int durasiId;
+  final String namaDurasi;
+  final int durasiJam;
+  final int biayaTambah;
+  final double jumlah;
+  final int total;
+  final StatusCucian status;
+  final bool lunas;
+  final String? catatan;
+  final DateTime masukAt;
+  final DateTime targetSelesaiAt;
+  final DateTime? selesaiAt;
+  final DateTime? diambilAt;
+
+  String get lamaDurasi => durasiJam % 24 == 0 ? '${durasiJam ~/ 24} hari' : '$durasiJam jam';
+
+  bool lewatTarget(DateTime sekarang) =>
+      status == StatusCucian.dicuci && sekarang.isAfter(targetSelesaiAt);
+
+  static DateTime? _tgl(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
+
+  factory Transaksi.fromMap(Map<String, dynamic> m) => Transaksi(
+        id: m['id'] as String,
+        noNota: (m['no_nota'] as num).toInt(),
+        nota: m['nota'] as String,
+        pelangganId: m['pelanggan_id'] as String,
+        namaPelanggan: m['nama_pelanggan'] as String,
+        noWa: m['no_wa'] as String?,
+        layananId: (m['layanan_id'] as num).toInt(),
+        namaLayanan: m['nama_layanan'] as String,
+        satuan: m['satuan'] as String,
+        hargaSatuan: (m['harga_satuan'] as num).toInt(),
+        durasiId: (m['durasi_id'] as num).toInt(),
+        namaDurasi: m['nama_durasi'] as String,
+        durasiJam: (m['durasi_jam'] as num).toInt(),
+        biayaTambah: (m['biaya_tambah'] as num).toInt(),
+        jumlah: (m['jumlah'] as num).toDouble(),
+        total: (m['total'] as num).toInt(),
+        status: StatusCucian.dari(m['status'] as String),
+        lunas: m['lunas'] as bool,
+        catatan: m['catatan'] as String?,
+        masukAt: _tgl(m['masuk_at'])!,
+        targetSelesaiAt: _tgl(m['target_selesai_at'])!,
+        selesaiAt: _tgl(m['selesai_at']),
+        diambilAt: _tgl(m['diambil_at']),
+      );
+}
+
+class Ringkasan {
+  const Ringkasan({required this.notaMasuk, required this.siapDiambil, required this.uangMasuk});
+
+  final int notaMasuk;
+  final int siapDiambil;
+  final int uangMasuk;
+
+  factory Ringkasan.fromMap(Map<String, dynamic> m) => Ringkasan(
+        notaMasuk: (m['nota_masuk'] as num).toInt(),
+        siapDiambil: (m['siap_diambil'] as num).toInt(),
+        uangMasuk: (m['uang_masuk'] as num).toInt(),
+      );
+}
