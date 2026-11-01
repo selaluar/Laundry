@@ -117,6 +117,42 @@ class LaundryRepository {
     await _db.from('transaksi').delete().eq('id', id);
   }
 
+  // ---------- Akun & staf ----------
+
+  /// Mendaftarkan akun baru. Orang pertama menjadi pemilik; berikutnya
+  /// menunggu persetujuan pemilik. Mengembalikan true kalau langsung masuk,
+  /// false kalau harus konfirmasi email dulu.
+  Future<bool> daftar({required String nama, required String email, required String sandi}) async {
+    final res = await _db.auth.signUp(
+      email: email,
+      password: sandi,
+      data: {'nama': nama},
+    );
+    return res.session != null;
+  }
+
+  /// Status akun yang sedang login (null kalau datanya belum ada).
+  Future<Staf?> stafSaya() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return null;
+    final row = await _db.from('staf').select().eq('user_id', uid).maybeSingle();
+    return row == null ? null : Staf.fromMap(row);
+  }
+
+  /// Daftar semua staf (hanya bisa dibaca pemilik).
+  Future<List<Staf>> daftarStaf() async {
+    final rows = await _db.from('staf').select().order('created_at');
+    return rows.map(Staf.fromMap).toList();
+  }
+
+  Future<void> aturAktifStaf(String userId, bool aktif) async {
+    await _db.from('staf').update({'aktif': aktif}).eq('user_id', userId);
+  }
+
+  Future<void> hapusStaf(String userId) async {
+    await _db.from('staf').delete().eq('user_id', userId);
+  }
+
   // ---------- Realtime ----------
 
   /// Memanggil [onBerubah] setiap ada transaksi ditambah, diubah, atau dihapus

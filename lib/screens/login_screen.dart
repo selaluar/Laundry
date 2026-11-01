@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../theme.dart';
+import 'daftar_screen.dart';
 
 /// Masuk dengan email & kata sandi akun pemilik/kasir.
-/// Akun dibuat di Supabase: Authentication > Users > Add user.
+/// Belum punya akun? Tekan "Daftar" untuk membuat akun baru.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -89,6 +90,19 @@ class _LoginScreenState extends State<LoginScreen> {
               child: _memuat
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                   : const Text('Masuk'),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text('Belum punya akun?', style: TextStyle(color: Warna.redup)),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const DaftarScreen()),
+                  ),
+                  child: const Text('Daftar', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
             ),
           ],
         ),

@@ -11,10 +11,20 @@ import '../widgets/nota_tile.dart';
 import 'detail_screen.dart';
 
 class BerandaScreen extends StatefulWidget {
-  const BerandaScreen({super.key, required this.onTransaksiBaru, required this.onLihatSemua});
+  const BerandaScreen({
+    super.key,
+    required this.onTransaksiBaru,
+    required this.onLihatSemua,
+    required this.staf,
+    this.onKelolaStaf,
+  });
 
   final Future<void> Function() onTransaksiBaru;
   final VoidCallback onLihatSemua;
+  final Staf staf;
+
+  /// Hanya diisi untuk pemilik.
+  final VoidCallback? onKelolaStaf;
 
   @override
   State<BerandaScreen> createState() => _BerandaScreenState();
@@ -91,12 +101,27 @@ class _BerandaScreenState extends State<BerandaScreen> {
                 ),
                 PopupMenuButton<String>(
                   tooltip: 'Akun',
-                  onSelected: (_) => Supabase.instance.client.auth.signOut(),
-                  itemBuilder: (_) => const [PopupMenuItem(value: 'keluar', child: Text('Keluar'))],
-                  child: const CircleAvatar(
+                  onSelected: (pilihan) {
+                    if (pilihan == 'staf') {
+                      widget.onKelolaStaf?.call();
+                    } else {
+                      Supabase.instance.client.auth.signOut();
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      enabled: false,
+                      child: Text('${widget.staf.nama} (${widget.staf.pemilik ? 'pemilik' : 'kasir'})'),
+                    ),
+                    if (widget.onKelolaStaf != null)
+                      const PopupMenuItem(value: 'staf', child: Text('Kelola staf')),
+                    const PopupMenuItem(value: 'keluar', child: Text('Keluar')),
+                  ],
+                  child: CircleAvatar(
                     radius: 22,
                     backgroundColor: Warna.navy,
-                    child: Icon(Icons.person, color: Colors.white),
+                    child: Text(inisial(widget.staf.nama),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],

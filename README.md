@@ -41,20 +41,29 @@ jemur_laundry/
 4. Cek di **Table Editor**: harus ada tabel `layanan`, `durasi`, `pelanggan`,
    `transaksi`.
 
+Lalu jalankan juga `supabase/migrations/0002_staf_dan_pendaftaran.sql` dengan
+cara yang sama (untuk fitur daftar akun & persetujuan staf).
+
 File SQL ini aman dijalankan ulang; tabel yang sudah ada tidak akan terhapus.
 
-### 3. Buat akun untuk pemilik/kasir
-1. Buka **Authentication → Users → Add user → Create new user**.
-2. Isi email dan kata sandi, **centang "Auto Confirm User"**, lalu simpan.
-3. Akun ini yang dipakai untuk masuk di aplikasi. Buat satu akun per kasir.
+### 3. Atur pendaftaran akun
+Akun dibuat langsung dari aplikasi lewat tombol **Daftar** di halaman masuk:
+- **Orang pertama yang mendaftar otomatis menjadi pemilik.** Jadi daftarlah
+  lebih dulu sebelum membagikan aplikasi ke orang lain.
+- Pendaftar berikutnya menjadi **kasir** dan berstatus *menunggu*. Mereka tidak
+  bisa melihat data apa pun sampai pemilik menyetujui lewat menu
+  **Kelola staf** (ketuk lingkaran nama di pojok kanan atas Beranda).
 
-### 4. Matikan pendaftaran umum (PENTING)
-Semua akun yang login boleh membaca dan mengubah data toko. Supaya orang asing
-tidak bisa mendaftar sendiri:
-**Authentication → Sign In / Providers** (di versi lama: *Settings*) →
-matikan **Allow new users to sign up** → Save.
+Di Supabase, buka **Authentication → Sign In / Providers → Email**:
+- Pastikan **Allow new users to sign up** menyala.
+- Supaya akun bisa langsung dipakai tanpa membuka email, matikan
+  **Confirm email**. Kalau dibiarkan menyala, pendaftar harus mengeklik
+  tautan di email dulu (email bawaan Supabase dibatasi beberapa per jam).
 
-### 5. Ambil alamat dan kunci
+Kalau sudah tidak ingin ada pendaftar baru, matikan lagi
+**Allow new users to sign up**.
+
+### 4. Ambil alamat dan kunci
 Buka **Project Settings → API** (di versi baru: **Data API** dan **API Keys**):
 - **Project URL**, contoh `https://abcdxyz.supabase.co`
 - **anon public key** (atau **publishable key** yang diawali `sb_publishable_`)
@@ -101,7 +110,7 @@ Buka `android/app/src/main/AndroidManifest.xml`, lalu:
 
 ### 4. Isi alamat & kunci Supabase
 Buka `lib/config.dart`, ganti `ISI_PROJECT_URL_DI_SINI` dan
-`ISI_ANON_KEY_DI_SINI` dengan nilai dari langkah A5.
+`ISI_ANON_KEY_DI_SINI` dengan nilai dari langkah A4 (untuk project laundry-jemur sudah terisi).
 
 Cara lain tanpa mengubah file (lebih aman kalau kode diunggah ke GitHub):
 ```bash
@@ -113,7 +122,7 @@ Sambungkan HP Android (aktifkan *USB debugging*) atau buka emulator, lalu:
 ```bash
 flutter run
 ```
-Masuk dengan akun dari langkah A3.
+Tekan **Daftar** untuk membuat akun pertama (otomatis jadi pemilik).
 
 ---
 

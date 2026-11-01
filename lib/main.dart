@@ -4,8 +4,8 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
-import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
+import 'screens/penjaga_staf.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -55,7 +55,10 @@ class _AuthGate extends StatelessWidget {
     return StreamBuilder<AuthState>(
       stream: auth.onAuthStateChange,
       builder: (context, _) {
-        return auth.currentSession == null ? const LoginScreen() : const HomeShell();
+        final session = auth.currentSession;
+        if (session == null) return const LoginScreen();
+        // key memastikan status staf dicek ulang setiap kali akun berganti
+        return PenjagaStaf(key: ValueKey(session.user.id));
       },
     );
   }

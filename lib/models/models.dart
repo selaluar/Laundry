@@ -176,3 +176,30 @@ class Ringkasan {
         uangMasuk: (m['uang_masuk'] as num).toInt(),
       );
 }
+
+/// Akun pemakai aplikasi (pemilik atau kasir).
+class Staf {
+  const Staf({
+    required this.userId,
+    required this.nama,
+    required this.email,
+    required this.peran,
+    required this.aktif,
+  });
+
+  final String userId;
+  final String nama;
+  final String? email;
+  final String peran; // 'pemilik' atau 'kasir'
+  final bool aktif;
+
+  bool get pemilik => peran == 'pemilik';
+
+  factory Staf.fromMap(Map<String, dynamic> m) => Staf(
+        userId: m['user_id'] as String,
+        nama: (m['nama'] as String?) ?? '',
+        email: m['email'] as String?,
+        peran: m['peran'] as String,
+        aktif: m['aktif'] as bool,
+      );
+}
