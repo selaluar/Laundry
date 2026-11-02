@@ -46,22 +46,21 @@ cara yang sama (untuk fitur daftar akun & persetujuan staf).
 
 File SQL ini aman dijalankan ulang; tabel yang sudah ada tidak akan terhapus.
 
-### 3. Atur pendaftaran akun
-Akun dibuat langsung dari aplikasi lewat tombol **Daftar** di halaman masuk:
-- **Orang pertama yang mendaftar otomatis menjadi pemilik.** Jadi daftarlah
-  lebih dulu sebelum membagikan aplikasi ke orang lain.
-- Pendaftar berikutnya menjadi **kasir** dan berstatus *menunggu*. Mereka tidak
-  bisa melihat data apa pun sampai pemilik menyetujui lewat menu
-  **Kelola staf** (ketuk lingkaran nama di pojok kanan atas Beranda).
+### 3. Akun pemilik & staf
+- Akun **pemilik** pertama bisa dibuat lewat tombol **Daftar** di aplikasi
+  (orang pertama yang mendaftar otomatis jadi pemilik).
+- Pemilik membuat akun kasir dari aplikasi: ketuk lingkaran nama di pojok kanan
+  atas Beranda → **Kelola staf** → **Tambah staf**. Akun kasir langsung aktif.
+  Fitur ini memakai Edge Function `supabase/functions/buat-staf`
+  (pasang lewat Supabase CLI: `supabase functions deploy buat-staf`).
+- Orang yang mendaftar sendiri lewat **Daftar** berstatus *menunggu* dan baru
+  bisa memakai aplikasi setelah pemilik menekan **Setujui**.
+- Setiap akun bisa mengganti kata sandinya lewat menu **Ganti kata sandi**.
 
-Di Supabase, buka **Authentication → Sign In / Providers → Email**:
-- Pastikan **Allow new users to sign up** menyala.
-- Supaya akun bisa langsung dipakai tanpa membuka email, matikan
-  **Confirm email**. Kalau dibiarkan menyala, pendaftar harus mengeklik
-  tautan di email dulu (email bawaan Supabase dibatasi beberapa per jam).
-
-Kalau sudah tidak ingin ada pendaftar baru, matikan lagi
-**Allow new users to sign up**.
+Di Supabase (**Authentication → Sign In / Providers → Email**):
+- Matikan **Confirm email** supaya akun hasil pendaftaran bisa langsung dipakai.
+- Kalau pemilik selalu membuatkan akun lewat **Tambah staf**, kamu boleh
+  mematikan **Allow new users to sign up**. Tombol Tambah staf tetap berfungsi.
 
 ### 4. Ambil alamat dan kunci
 Buka **Project Settings → API** (di versi baru: **Data API** dan **API Keys**):

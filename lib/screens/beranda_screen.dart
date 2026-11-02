@@ -73,6 +73,38 @@ class _BerandaScreenState extends State<BerandaScreen> {
     }
   }
 
+  Future<void> _gantiSandi() async {
+    final c = TextEditingController();
+    final baru = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ganti kata sandi'),
+        content: TextField(
+          controller: c,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Kata sandi baru, minimal 6 karakter'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (baru == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (baru.length < 6) {
+      messenger.showSnackBar(const SnackBar(content: Text('Kata sandi minimal 6 karakter.')));
+      return;
+    }
+    try {
+      await _repo.gantiSandi(baru);
+      messenger.showSnackBar(const SnackBar(content: Text('Kata sandi sudah diganti.')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('Gagal mengganti kata sandi. Coba lagi.')));
+    }
+  }
+
   Future<void> _bukaDetail(Transaksi t) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailScreen(id: t.id)));
     _muat();
@@ -104,6 +136,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   onSelected: (pilihan) {
                     if (pilihan == 'staf') {
                       widget.onKelolaStaf?.call();
+                    } else if (pilihan == 'sandi') {
+                      _gantiSandi();
                     } else {
                       Supabase.instance.client.auth.signOut();
                     }
@@ -115,6 +149,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     ),
                     if (widget.onKelolaStaf != null)
                       const PopupMenuItem(value: 'staf', child: Text('Kelola staf')),
+                    const PopupMenuItem(value: 'sandi', child: Text('Ganti kata sandi')),
                     const PopupMenuItem(value: 'keluar', child: Text('Keluar')),
                   ],
                   child: CircleAvatar(

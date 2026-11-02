@@ -149,6 +149,23 @@ class LaundryRepository {
     await _db.from('staf').update({'aktif': aktif}).eq('user_id', userId);
   }
 
+  /// Pemilik membuat akun kasir baru (langsung aktif) lewat Edge Function.
+  /// Melempar [Exception] berisi pesan yang siap ditampilkan kalau gagal.
+  Future<void> buatStaf({required String nama, required String email, required String sandi}) async {
+    try {
+      await _db.functions.invoke('buat-staf', body: {'nama': nama, 'email': email, 'sandi': sandi});
+    } on FunctionException catch (e) {
+      final d = e.details;
+      final pesan = d is Map && d['error'] != null ? d['error'].toString() : 'Gagal membuat akun staf.';
+      throw Exception(pesan);
+    }
+  }
+
+  /// Mengganti kata sandi akun yang sedang login.
+  Future<void> gantiSandi(String sandiBaru) async {
+    await _db.auth.updateUser(UserAttributes(password: sandiBaru));
+  }
+
   Future<void> hapusStaf(String userId) async {
     await _db.from('staf').delete().eq('user_id', userId);
   }

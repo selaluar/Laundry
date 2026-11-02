@@ -82,6 +82,20 @@ class _StafScreenState extends State<StafScreen> {
     }
   }
 
+  Future<void> _tambah() async {
+    final dibuat = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (_) => const _FormStafBaru(),
+    );
+    if (dibuat != null) {
+      _pesan('Akun $dibuat sudah dibuat dan bisa langsung dipakai.');
+      await _muat();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final menunggu = _data.where((s) => !s.aktif).toList();
@@ -89,12 +103,19 @@ class _StafScreenState extends State<StafScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Kelola staf', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _tambah,
+        backgroundColor: Warna.nota,
+        foregroundColor: Warna.tinta,
+        icon: const Icon(Icons.person_add_alt_1_outlined),
+        label: const Text('Tambah staf', style: TextStyle(fontWeight: FontWeight.w700)),
+      ),
       body: _memuat
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _muat,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 96),
                 children: [
                   if (menunggu.isNotEmpty) ...[
                     const _Judul('Menunggu persetujuan'),
@@ -121,8 +142,9 @@ class _StafScreenState extends State<StafScreen> {
                     ),
                   const SizedBox(height: 16),
                   const Text(
-                    'Orang lain bisa mendaftar lewat tombol "Daftar" di halaman masuk. '
-                    'Akun mereka muncul di sini dan baru bisa dipakai setelah kamu setujui.',
+                    'Tekan "Tambah staf" untuk membuatkan akun kasir, lalu berikan email '
+                    'dan kata sandinya ke kasir. Orang yang mendaftar sendiri lewat tombol '
+                    '"Daftar" muncul di bagian Menunggu persetujuan.',
                     style: TextStyle(fontSize: 13, height: 1.5, color: Warna.redup),
                   ),
                 ],
@@ -167,6 +189,113 @@ class _Kartu extends StatelessWidget {
         subtitle: Text('${staf.pemilik ? 'Pemilik' : 'Kasir'}, ${staf.email ?? ''}',
             maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: trailing,
+      ),
+    );
+  }
+}
+
+/// Formulir pemilik untuk membuat akun kasir baru.
+class _FormStafBaru extends StatefulWidget {
+  const _FormStafBaru();
+
+  @override
+  State<_FormStafBaru> createState() => _FormStafBaruState();
+}
+
+class _FormStafBaruState extends State<_FormStafBaru> {
+  final _repo = LaundryRepository();
+  final _nama = TextEditingController();
+  final _email = TextEditingController();
+  final _sandi = TextEditingController();
+  bool _memuat = false;
+  bool _lihatSandi = true;
+  String? _galat;
+
+  @override
+  void dispose() {
+    _nama.dispose();
+    _email.dispose();
+    _sandi.dispose();
+    super.dispose();
+  }
+
+  Future<void> _simpan() async {
+    final nama = _nama.text.trim();
+    final email = _email.text.trim();
+    String? galat;
+    if (nama.isEmpty) {
+      galat = 'Isi nama kasir.';
+    } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      galat = 'Format email belum benar, contoh: kasir1@gmail.com';
+    } else if (_sandi.text.length < 6) {
+      galat = 'Kata sandi minimal 6 karakter.';
+    }
+    if (galat != null) {
+      setState(() => _galat = galat);
+      return;
+    }
+    setState(() {
+      _memuat = true;
+      _galat = null;
+    });
+    try {
+      await _repo.buatStaf(nama: nama, email: email, sandi: _sandi.text);
+      if (mounted) Navigator.of(context).pop(email);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _galat = e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _memuat = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget label(String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 6, top: 14),
+          child: Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Tambah staf', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            const Text('Akun ini langsung aktif sebagai kasir.', style: TextStyle(color: Warna.redup)),
+            label('Nama kasir'),
+            TextField(controller: _nama, textCapitalization: TextCapitalization.words, textInputAction: TextInputAction.next),
+            label('Email untuk masuk'),
+            TextField(controller: _email, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.next),
+            label('Kata sandi awal'),
+            TextField(
+              controller: _sandi,
+              obscureText: !_lihatSandi,
+              onSubmitted: (_) => _simpan(),
+              decoration: InputDecoration(
+                suffixIcon: IconButton(
+                  tooltip: _lihatSandi ? 'Sembunyikan' : 'Tampilkan',
+                  icon: Icon(_lihatSandi ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                  onPressed: () => setState(() => _lihatSandi = !_lihatSandi),
+                ),
+              ),
+            ),
+            if (_galat != null) ...[
+              const SizedBox(height: 10),
+              Text(_galat!, style: const TextStyle(color: Warna.merah, fontSize: 14)),
+            ],
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: _memuat ? null : _simpan,
+              child: _memuat
+                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                  : const Text('Buat akun'),
+            ),
+          ],
+        ),
       ),
     );
   }
