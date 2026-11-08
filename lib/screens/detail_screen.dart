@@ -102,7 +102,7 @@ class _DetailScreenState extends State<DetailScreen> {
       StatusCucian.selesai => 'sudah selesai dan siap diambil',
       StatusCucian.diambil => 'sudah diambil. Terima kasih',
     };
-    final pesan = 'Halo ${t.namaPelanggan}, ini nota laundry Jemur no. ${t.nota}.\n'
+    final pesan = 'Halo ${t.namaPelanggan}, ini nota Laundry Isih Express no. ${t.nota}.\n'
         '${t.namaLayanan} ${jumlahText(t.jumlah, t.satuan)} (${t.namaDurasi})\n'
         'Total ${rupiah(t.total)}, ${t.lunas ? 'sudah lunas' : 'belum dibayar'}.\n'
         'Cucian $status.';

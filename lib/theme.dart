@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Warna sesuai desain Laundry Jemur.
+/// Warna sesuai desain Laundry Isih Express.
 class Warna {
   static const navy = Color(0xFF1E2A78);
   static const tinta = Color(0xFF141A33);

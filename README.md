@@ -1,4 +1,4 @@
-# Laundry Jemur: aplikasi Flutter + Supabase
+# Laundry Isih Express: aplikasi Flutter + Supabase
 
 Aplikasi kasir laundry untuk mencatat transaksi (tambah, lihat, edit, hapus),
 memantau status cucian dengan timer, dan mengirim nota ke WhatsApp.
@@ -6,7 +6,9 @@ Datanya disimpan di **Supabase** (database PostgreSQL di internet), jadi bisa
 dipakai di beberapa HP sekaligus dan tidak hilang kalau HP rusak.
 
 ```
-jemur_laundry/
+Laundry/
+├── assets/                       ← logo & ikon yang dipakai aplikasi
+├── desain/                       ← gambar desain tiap layar (prototipe) & file logo
 ├── supabase/
 │   ├── migrations/0001_skema_laundry.sql   ← tabel, aturan keamanan, data awal
 │   └── contoh_data.sql                     ← (opsional) 4 transaksi contoh
@@ -122,6 +124,19 @@ Sambungkan HP Android (aktifkan *USB debugging*) atau buka emulator, lalu:
 flutter run
 ```
 Tekan **Daftar** untuk membuat akun pertama (otomatis jadi pemilik).
+
+### 6. Pasang ikon aplikasi (sekali saja)
+Supaya ikon di HP/Chrome memakai logo Isih Express, jalankan:
+```
+dart run flutter_launcher_icons
+```
+
+---
+
+## Desain
+Folder `desain/layar` berisi gambar HD tiap layar sesuai prototipe:
+Beranda, Riwayat transaksi, Detail transaksi (sedang dicuci & sudah diambil),
+dan Transaksi baru. Folder `desain/logo` berisi logo dan ikon dalam PNG & SVG.
 
 ---
 

@@ -30,7 +30,7 @@ class JemurApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Laundry Jemur',
+      title: 'Isih Express',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       locale: const Locale('id', 'ID'),

@@ -127,7 +127,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(tanggalPanjang(sekarang), style: const TextStyle(fontSize: 14, color: Warna.redup)),
-                      const Text('Laundry Jemur', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                      const Text('Isih Express', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
                     ],
                   ),
                 ),

@@ -56,9 +56,18 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 64, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
           children: [
-            const Text('Laundry Jemur', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+            Center(
+              child: Image.asset(
+                'assets/logo.png',
+                width: 180,
+                height: 180,
+                semanticLabel: 'Logo Laundry Isih Express',
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text('Laundry Isih Express', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
             const SizedBox(height: 6),
             const Text('Masuk untuk mencatat dan melihat transaksi.',
                 style: TextStyle(fontSize: 15, color: Warna.redup)),
