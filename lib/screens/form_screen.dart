@@ -99,7 +99,7 @@ class _FormScreenState extends State<FormScreen> {
     return ((l.harga + d.biayaTambah) * _jumlah).round();
   }
 
-  /// 4 layanan pertama tampil sebagai kotak besar, sisanya lewat tombol "Layanan lain".
+  /// 4 layanan pertama tampil sebagai kotak, ditambah kotak "+ More" yang membuka semua layanan.
   List<Layanan> get _layananUtama => _layanan.take(4).toList();
   List<Layanan> get _layananLain => _layanan.skip(4).toList();
   Layanan? get _lainDipilih {
@@ -128,13 +128,13 @@ class _FormScreenState extends State<FormScreen> {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Layanan lain', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              child: Text('Semua layanan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
             ),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
                 children: [
-                  for (final x in _layananLain)
+                  for (final x in _layanan)
                     ListTile(
                       title: Text(x.nama, style: const TextStyle(fontWeight: FontWeight.w700)),
                       trailing: Text('${rupiah(x.harga)} / ${x.satuan}'),
@@ -330,39 +330,33 @@ class _FormScreenState extends State<FormScreen> {
                           ],
                         ),
                       ),
+                    if (_layananLain.isNotEmpty)
+                      _Pilihan(
+                        dipilih: _lainDipilih != null,
+                        onTap: _bukaLayananLain,
+                        child: Row(
+                          children: [
+                            const Icon(Icons.add, size: 18),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                _lainDipilih?.nama ?? 'More',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            Text(
+                              _lainDipilih != null
+                                  ? '${ribu(_lainDipilih!.harga)}/${_lainDipilih!.satuan}'
+                                  : '${_layananLain.length} lagi',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
-                if (_layananLain.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 44,
-                    child: _Pilihan(
-                      dipilih: _lainDipilih != null,
-                      onTap: _bukaLayananLain,
-                      child: Row(
-                        children: [
-                          Icon(_lainDipilih != null ? Icons.check_circle_outline : Icons.add_circle_outline, size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _lainDipilih != null
-                                  ? 'Layanan lain: ${_lainDipilih!.nama}'
-                                  : 'Layanan lain (${_layananLain.length})',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                          if (_lainDipilih != null)
-                            Text('${ribu(_lainDipilih!.harga)}/${_lainDipilih!.satuan}',
-                                style: const TextStyle(fontSize: 12)),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.expand_more, size: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 16),
                 const _Judul('Lama pengerjaan'),
                 Row(

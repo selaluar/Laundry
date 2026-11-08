@@ -177,7 +177,7 @@ Masuk sebagai **pemilik**, ketuk lingkaran nama di pojok kanan atas Beranda →
 - menyembunyikan layanan tanpa menghapus riwayat nota.
 
 Empat layanan aktif teratas tampil sebagai kotak utama di formulir transaksi;
-sisanya muncul di tombol kecil **Layanan lain**. Kasir hanya bisa melihat
+sisanya bisa dipilih lewat kotak **+ More** (yang menampilkan semua layanan). Kasir hanya bisa melihat
 harga, tidak bisa mengubahnya. Harga baru hanya berlaku untuk nota baru.
 
 ### Tabel

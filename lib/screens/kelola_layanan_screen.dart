@@ -109,7 +109,7 @@ class _KelolaLayananScreenState extends State<KelolaLayananScreen> {
                   const _Judul('Layanan'),
                   const Text(
                     'Empat layanan aktif teratas tampil sebagai kotak utama di formulir. '
-                    'Sisanya muncul di tombol "Layanan lain". Ketuk layanan untuk mengubah harga.',
+                    'Kotak "+ More" menampilkan semua layanan. Ketuk layanan untuk mengubah harga.',
                     style: TextStyle(fontSize: 13, height: 1.5, color: Warna.redup),
                   ),
                   const SizedBox(height: 10),
@@ -119,7 +119,7 @@ class _KelolaLayananScreenState extends State<KelolaLayananScreen> {
                       keterangan: '${rupiah(x.harga)} per ${x.satuan}',
                       label: !x.aktif
                           ? 'Disembunyikan'
-                          : (aktif.indexOf(x) < 4 ? 'Utama' : 'Layanan lain'),
+                          : (aktif.indexOf(x) < 4 ? 'Utama' : 'Di More'),
                       redup: !x.aktif,
                       onTap: () => _ubahLayanan(x),
                     ),
