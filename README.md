@@ -156,7 +156,7 @@ dan Transaksi baru. Folder `desain/logo` berisi logo dan ikon dalam PNG & SVG.
 | Orang tanpa login | Ditolak oleh aturan Row Level Security |
 
 ### Kabar ke pelanggan lewat WhatsApp
-- Setelah pesanan disimpan, aplikasi menawarkan **Kirim ke WhatsApp**: pesan
+- Begitu pesanan disimpan, WhatsApp pelanggan **langsung terbuka** dengan pesan
   konfirmasi berisi nomor nota, layanan, jumlah, total biaya, status bayar,
   dan perkiraan selesai.
 - Tombol **Selesai & kabari pelanggan** mengubah status jadi selesai lalu

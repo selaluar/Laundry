@@ -17,7 +17,7 @@ class DetailScreen extends StatefulWidget {
   final String id;
 
   /// true kalau dibuka tepat setelah pesanan baru disimpan:
-  /// langsung tawarkan kirim konfirmasi ke WhatsApp pelanggan.
+  /// WhatsApp langsung dibuka dengan pesan konfirmasi untuk pelanggan.
   final bool tawarkanKonfirmasi;
 
   @override
@@ -112,13 +112,14 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   /// [jenis]: 'konfirmasi' (pesanan diterima), 'selesai' (siap diambil), atau 'status' (pesan sesuai status).
-  Future<void> _kirimWa(String jenis) async {
+  /// Mengembalikan true kalau WhatsApp berhasil dibuka.
+  Future<bool> _kirimWa(String jenis) async {
     final t = _t;
-    if (t == null) return;
+    if (t == null) return false;
     final nomor = nomorWa(t.noWa);
     if (nomor == null) {
       _pesan('Nomor WhatsApp pelanggan belum diisi atau salah. Perbaiki lewat tombol Edit.');
-      return;
+      return false;
     }
     final pesan = switch (jenis) {
       'konfirmasi' => pesanKonfirmasi(t),
@@ -128,7 +129,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final terbuka = await bukaWhatsApp(nomor, pesan);
     if (!terbuka) {
       _pesan('WhatsApp tidak bisa dibuka di perangkat ini.');
-      return;
+      return false;
     }
     if (jenis == 'konfirmasi' || jenis == 'selesai') {
       try {
@@ -138,13 +139,22 @@ class _DetailScreenState extends State<DetailScreen> {
         // pesan tetap terkirim lewat WhatsApp; gagal mencatat tidak perlu mengganggu kasir
       }
     }
+    return true;
   }
 
-  /// Setelah pesanan baru disimpan: tanya kasir mau langsung kirim konfirmasi.
+  /// Setelah pesanan baru disimpan: langsung buka WhatsApp pelanggan dengan pesan konfirmasi.
+  /// Kalau browser/HP menolak membuka WhatsApp otomatis, tampilkan tombol untuk membukanya.
   Future<void> _tawarkanKonfirmasi() async {
     final t = _t;
     if (!widget.tawarkanKonfirmasi || !mounted || t == null) return;
     if (t.waKonfirmasiAt != null || nomorWa(t.noWa) == null) return;
+    bool terbuka = false;
+    try {
+      terbuka = await _kirimWa('konfirmasi');
+    } catch (_) {
+      terbuka = false;
+    }
+    if (terbuka || !mounted) return;
     final kirim = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
