@@ -73,18 +73,23 @@ class NotaTile extends StatelessWidget {
     final adaWa = (t.noWa ?? '').trim().isNotEmpty;
     final String statusWa;
     final Color warnaStatusWa;
+    final Color latarStatusWa;
     if (!adaWa) {
       statusWa = '';
       warnaStatusWa = Warna.redup;
+      latarStatusWa = Colors.transparent;
     } else if (t.waSelesaiAt != null) {
-      statusWa = 'dikabari selesai';
-      warnaStatusWa = Warna.redup;
+      statusWa = 'sudah dikabari';
+      warnaStatusWa = Warna.hijau;
+      latarStatusWa = Warna.hijauMuda;
     } else if (t.waKonfirmasiAt != null) {
-      statusWa = 'konfirmasi terkirim';
-      warnaStatusWa = Warna.redup;
+      statusWa = 'terkonfirmasi';
+      warnaStatusWa = Warna.abuTinta;
+      latarStatusWa = Warna.abuMuda;
     } else {
       statusWa = 'belum dikabari';
       warnaStatusWa = Warna.oranye;
+      latarStatusWa = const Color(0xFFFFF4EA);
     }
 
     return Container(
@@ -163,12 +168,21 @@ class NotaTile extends StatelessWidget {
                                       color: adaWa ? Warna.hijau : Warna.redup,
                                     )),
                                 const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(statusWa,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 12, color: warnaStatusWa)),
-                                ),
+                                if (statusWa.isNotEmpty)
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: latarStatusWa,
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(statusWa,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              fontSize: 11, fontWeight: FontWeight.w600, color: warnaStatusWa)),
+                                    ),
+                                  ),
                               ],
                             ),
                             const SizedBox(height: 6),
@@ -202,18 +216,18 @@ class NotaTile extends StatelessWidget {
           ),
           if (onKabari != null)
             Positioned(
-              right: 12,
-              bottom: 10,
+              right: 14,
+              bottom: 11,
               child: SizedBox(
-                height: 30,
+                height: 26,
                 child: FilledButton.icon(
                   onPressed: onKabari,
                   style: FilledButton.styleFrom(
                     backgroundColor: Warna.hijau,
-                    minimumSize: const Size(0, 30),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    minimumSize: const Size(0, 26),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     shape: const StadiumBorder(),
-                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                   icon: const Icon(Icons.chat_outlined, size: 14),
                   label: const Text('Kabari'),
