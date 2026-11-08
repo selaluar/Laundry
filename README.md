@@ -46,7 +46,8 @@ Laundry/
 Lalu jalankan juga, satu per satu dan berurutan, dengan cara yang sama:
 `0002_staf_dan_pendaftaran.sql` (daftar akun & persetujuan staf),
 `0003_satuan_tambahan.sql` (satuan pasang & m2), dan
-`0004_kelola_layanan.sql` (pemilik mengelola layanan & harga).
+`0004_kelola_layanan.sql` (pemilik mengelola layanan & harga),
+`0005_catatan_whatsapp.sql` (catatan pesan WhatsApp ke pelanggan).
 
 File SQL ini aman dijalankan ulang; tabel yang sudah ada tidak akan terhapus.
 
@@ -153,6 +154,20 @@ dan Transaksi baru. Folder `desain/logo` berisi logo dan ikon dalam PNG & SVG.
 | Beranda | Fungsi `ringkasan_hari_ini` menghitung nota masuk, siap diambil, dan uang masuk hari ini (WIB) |
 | HP kasir lain menambah nota | Daftar ikut ter-update (fitur Realtime) |
 | Orang tanpa login | Ditolak oleh aturan Row Level Security |
+
+### Kabar ke pelanggan lewat WhatsApp
+- Setelah pesanan disimpan, aplikasi menawarkan **Kirim ke WhatsApp**: pesan
+  konfirmasi berisi nomor nota, layanan, jumlah, total biaya, status bayar,
+  dan perkiraan selesai.
+- Tombol **Selesai & kabari pelanggan** mengubah status jadi selesai lalu
+  membuka WhatsApp dengan pesan "cucian sudah selesai, siap diambil".
+- Kartu **Kabar ke pelanggan** di halaman detail menunjukkan pesan mana yang
+  sudah dikirim dan kapan, serta tombol untuk mengirim ulang.
+- WhatsApp dibuka dengan pesan yang sudah terisi; kasir tinggal menekan
+  **Kirim**. Pengiriman otomatis tanpa membuka WhatsApp butuh WhatsApp
+  Business API (berbayar), belum dipakai di sini.
+- Teks pesan bisa diubah di `lib/utils/whatsapp.dart`, nama toko di
+  `lib/config.dart` (`namaToko`).
 
 ### Mengubah harga atau menambah layanan
 Masuk sebagai **pemilik**, ketuk lingkaran nama di pojok kanan atas Beranda →

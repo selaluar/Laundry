@@ -121,6 +121,8 @@ class Transaksi {
     required this.targetSelesaiAt,
     required this.selesaiAt,
     required this.diambilAt,
+    this.waKonfirmasiAt,
+    this.waSelesaiAt,
   });
 
   final String id;
@@ -146,6 +148,10 @@ class Transaksi {
   final DateTime targetSelesaiAt;
   final DateTime? selesaiAt;
   final DateTime? diambilAt;
+
+  /// Kapan kasir mengirim pesan konfirmasi / pesan selesai lewat WhatsApp.
+  final DateTime? waKonfirmasiAt;
+  final DateTime? waSelesaiAt;
 
   String get lamaDurasi => durasiJam % 24 == 0 ? '${durasiJam ~/ 24} hari' : '$durasiJam jam';
 
@@ -178,6 +184,8 @@ class Transaksi {
         targetSelesaiAt: _tgl(m['target_selesai_at'])!,
         selesaiAt: _tgl(m['selesai_at']),
         diambilAt: _tgl(m['diambil_at']),
+        waKonfirmasiAt: _tgl(m['wa_konfirmasi_at']),
+        waSelesaiAt: _tgl(m['wa_selesai_at']),
       );
 }
 

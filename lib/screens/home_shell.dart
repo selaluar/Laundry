@@ -30,7 +30,7 @@ class _HomeShellState extends State<HomeShell> {
     );
     if (hasil != null && context.mounted) {
       await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => DetailScreen(id: hasil.id)),
+        MaterialPageRoute(builder: (_) => DetailScreen(id: hasil.id, tawarkanKonfirmasi: true)),
       );
     }
   }

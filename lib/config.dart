@@ -17,6 +17,9 @@ class AppConfig {
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9nYXJ0YWhpbWdob2xnYXh6b3poIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1MzE2MzMsImV4cCI6MjEwOTEwNzYzM30.bUvUMwkCXStsc9QSb85eKnZdPuKvbvc25Pfuoruhyf0',
   );
 
+  /// Nama toko yang muncul di pesan WhatsApp ke pelanggan.
+  static const namaToko = 'Laundry Isih Express';
+
   /// Zona waktu toko, dipakai untuk menghitung "hari ini" di Beranda.
   static const zonaWaktu = 'Asia/Jakarta';
 

@@ -150,6 +150,12 @@ class LaundryRepository {
     await _db.from('transaksi').update({'status': status.name}).eq('id', id);
   }
 
+  /// Catat bahwa pesan WhatsApp sudah dikirim. [jenis]: 'konfirmasi' atau 'selesai'.
+  Future<void> catatWhatsApp(String id, String jenis) async {
+    final kolom = jenis == 'selesai' ? 'wa_selesai_at' : 'wa_konfirmasi_at';
+    await _db.from('transaksi').update({kolom: DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+  }
+
   Future<void> tandaiLunas(String id) async {
     await _db.from('transaksi').update({'lunas': true}).eq('id', id);
   }

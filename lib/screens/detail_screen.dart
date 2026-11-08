@@ -1,20 +1,24 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../data/laundry_repository.dart';
 import '../models/models.dart';
 import '../theme.dart';
 import '../utils/format.dart';
+import '../utils/whatsapp.dart';
 import '../widgets/nota_tile.dart';
 import '../widgets/status_timeline.dart';
 import 'form_screen.dart';
 
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key, required this.id});
+  const DetailScreen({super.key, required this.id, this.tawarkanKonfirmasi = false});
 
   final String id;
+
+  /// true kalau dibuka tepat setelah pesanan baru disimpan:
+  /// langsung tawarkan kirim konfirmasi ke WhatsApp pelanggan.
+  final bool tawarkanKonfirmasi;
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -31,7 +35,7 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void initState() {
     super.initState();
-    _muat();
+    _muat().then((_) => _tawarkanKonfirmasi());
     // timer hitung mundur diperbarui tiap 30 detik
     _detak = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() => _sekarang = DateTime.now());
@@ -82,34 +86,99 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<void> _statusBerikutnya() async {
     final t = _t!;
-    final berikut = t.status == StatusCucian.dicuci ? StatusCucian.selesai : StatusCucian.diambil;
+    if (t.status == StatusCucian.dicuci) {
+      // Tandai selesai, lalu langsung buka WhatsApp untuk mengabari pelanggan.
+      setState(() => _menyimpan = true);
+      try {
+        await _repo.ubahStatus(t.id, StatusCucian.selesai);
+        await _muat();
+      } catch (_) {
+        _pesan('Gagal menyimpan. Coba lagi.');
+        return;
+      } finally {
+        if (mounted) setState(() => _menyimpan = false);
+      }
+      if (nomorWa(_t?.noWa) == null) {
+        _pesan('Nota ${t.nota} selesai. Nomor WhatsApp pelanggan belum diisi, jadi belum bisa dikabari.');
+        return;
+      }
+      await _kirimWa('selesai');
+      return;
+    }
     await _jalankan(
-      () => _repo.ubahStatus(t.id, berikut),
-      'Nota ${t.nota} sekarang ${berikut.label.toLowerCase()}.',
+      () => _repo.ubahStatus(t.id, StatusCucian.diambil),
+      'Nota ${t.nota} sudah diambil.',
     );
   }
 
-  Future<void> _kirimWhatsApp() async {
-    final t = _t!;
-    var nomor = (t.noWa ?? '').replaceAll(RegExp(r'\D'), '');
-    if (nomor.isEmpty) {
-      _pesan('Nomor WhatsApp pelanggan belum diisi. Tambahkan lewat Edit.');
+  /// [jenis]: 'konfirmasi' (pesanan diterima), 'selesai' (siap diambil), atau 'status' (pesan sesuai status).
+  Future<void> _kirimWa(String jenis) async {
+    final t = _t;
+    if (t == null) return;
+    final nomor = nomorWa(t.noWa);
+    if (nomor == null) {
+      _pesan('Nomor WhatsApp pelanggan belum diisi atau salah. Perbaiki lewat tombol Edit.');
       return;
     }
-    if (nomor.startsWith('0')) nomor = '62${nomor.substring(1)}';
-    final status = switch (t.status) {
-      StatusCucian.dicuci => 'sedang dicuci, perkiraan selesai ${tanggalJam(t.targetSelesaiAt)}',
-      StatusCucian.selesai => 'sudah selesai dan siap diambil',
-      StatusCucian.diambil => 'sudah diambil. Terima kasih',
+    final pesan = switch (jenis) {
+      'konfirmasi' => pesanKonfirmasi(t),
+      'selesai' => pesanSelesai(t),
+      _ => pesanStatus(t),
     };
-    final pesan = 'Halo ${t.namaPelanggan}, ini nota Laundry Isih Express no. ${t.nota}.\n'
-        '${t.namaLayanan} ${jumlahText(t.jumlah, t.satuan)} (${t.namaDurasi})\n'
-        'Total ${rupiah(t.total)}, ${t.lunas ? 'sudah lunas' : 'belum dibayar'}.\n'
-        'Cucian $status.';
-    final uri = Uri.parse('https://wa.me/$nomor?text=${Uri.encodeComponent(pesan)}');
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    final terbuka = await bukaWhatsApp(nomor, pesan);
+    if (!terbuka) {
       _pesan('WhatsApp tidak bisa dibuka di perangkat ini.');
+      return;
     }
+    if (jenis == 'konfirmasi' || jenis == 'selesai') {
+      try {
+        await _repo.catatWhatsApp(t.id, jenis);
+        await _muat();
+      } catch (_) {
+        // pesan tetap terkirim lewat WhatsApp; gagal mencatat tidak perlu mengganggu kasir
+      }
+    }
+  }
+
+  /// Setelah pesanan baru disimpan: tanya kasir mau langsung kirim konfirmasi.
+  Future<void> _tawarkanKonfirmasi() async {
+    final t = _t;
+    if (!widget.tawarkanKonfirmasi || !mounted || t == null) return;
+    if (t.waKonfirmasiAt != null || nomorWa(t.noWa) == null) return;
+    final kirim = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Kirim konfirmasi ke ${t.namaPelanggan}?',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              const Text(
+                'WhatsApp akan terbuka dengan pesan berisi nomor nota, layanan, total biaya, '
+                'dan perkiraan selesai. Tinggal tekan Kirim.',
+                style: TextStyle(fontSize: 15, height: 1.5, color: Color(0xFF4A5274)),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: Warna.hijau),
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.send_rounded),
+                label: const Text('Kirim ke WhatsApp'),
+              ),
+              const SizedBox(height: 8),
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nanti saja')),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (kirim == true) await _kirimWa('konfirmasi');
   }
 
   Future<void> _hapus() async {
@@ -183,6 +252,13 @@ class _DetailScreenState extends State<DetailScreen> {
                   children: [
                     _KartuNota(t: t),
                     const SizedBox(height: 10),
+                    _KartuWhatsApp(
+                      t: t,
+                      adaNomor: nomorWa(t.noWa) != null,
+                      onKonfirmasi: () => _kirimWa('konfirmasi'),
+                      onSelesai: () => _kirimWa('selesai'),
+                    ),
+                    const SizedBox(height: 10),
                     StatusTimeline(transaksi: t, sekarang: _sekarang),
                     const SizedBox(height: 10),
                     _Rincian(t: t),
@@ -213,7 +289,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     ],
                     Row(
                       children: [
-                        _TombolIkon(ikon: Icons.chat_bubble_outline, label: 'Kirim nota ke WhatsApp', onTap: _kirimWhatsApp),
+                        _TombolIkon(ikon: Icons.chat_bubble_outline, label: 'Kirim nota ke WhatsApp', onTap: () => _kirimWa('status')),
                         const SizedBox(width: 10),
                         _TombolIkon(ikon: Icons.delete_outline, label: 'Hapus transaksi', onTap: _hapus, bahaya: true),
                         const SizedBox(width: 10),
@@ -234,7 +310,7 @@ class _DetailScreenState extends State<DetailScreen> {
                                 )
                               : FilledButton(
                                   onPressed: _menyimpan ? null : _statusBerikutnya,
-                                  child: Text(t.status == StatusCucian.dicuci ? 'Tandai selesai' : 'Tandai sudah diambil'),
+                                  child: Text(t.status == StatusCucian.dicuci ? 'Selesai & kabari pelanggan' : 'Tandai sudah diambil'),
                                 ),
                         ),
                       ],
@@ -388,6 +464,130 @@ class _TombolIkon extends StatelessWidget {
           ),
           child: Icon(ikon, semanticLabel: label),
         ),
+      ),
+    );
+  }
+}
+
+/// Kartu "Kabar ke pelanggan": tombol kirim konfirmasi & kabar selesai lewat WhatsApp,
+/// beserta tanda kapan sudah dikirim.
+class _KartuWhatsApp extends StatelessWidget {
+  const _KartuWhatsApp({
+    required this.t,
+    required this.adaNomor,
+    required this.onKonfirmasi,
+    required this.onSelesai,
+  });
+
+  final Transaksi t;
+  final bool adaNomor;
+  final VoidCallback onKonfirmasi;
+  final VoidCallback onSelesai;
+
+  @override
+  Widget build(BuildContext context) {
+    final bolehSelesai = t.status != StatusCucian.dicuci;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.chat_outlined, size: 18, color: Warna.hijau),
+              SizedBox(width: 8),
+              Text('Kabar ke pelanggan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ],
+          ),
+          if (!adaNomor)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text('Nomor WhatsApp pelanggan belum diisi. Tambahkan lewat tombol Edit di atas.',
+                  style: TextStyle(fontSize: 13, color: Warna.oranye)),
+            )
+          else ...[
+            _BarisWa(
+              judul: 'Konfirmasi pesanan',
+              keterangan: 'Rincian, biaya, dan perkiraan selesai',
+              terkirim: t.waKonfirmasiAt,
+              aktif: true,
+              onKirim: onKonfirmasi,
+            ),
+            const Divider(height: 1, color: Warna.latar),
+            _BarisWa(
+              judul: 'Kabar cucian selesai',
+              keterangan: bolehSelesai ? 'Siap diambil' : 'Bisa dikirim setelah cucian selesai',
+              terkirim: t.waSelesaiAt,
+              aktif: bolehSelesai,
+              onKirim: onSelesai,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BarisWa extends StatelessWidget {
+  const _BarisWa({
+    required this.judul,
+    required this.keterangan,
+    required this.terkirim,
+    required this.aktif,
+    required this.onKirim,
+  });
+
+  final String judul;
+  final String keterangan;
+  final DateTime? terkirim;
+  final bool aktif;
+  final VoidCallback onKirim;
+
+  @override
+  Widget build(BuildContext context) {
+    final sudah = terkirim != null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: sudah ? Warna.hijauMuda : Warna.latar,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(sudah ? Icons.done_all_rounded : Icons.schedule_send_outlined,
+                size: 17, color: sudah ? Warna.hijau : Warna.redup),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(judul,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: aktif ? Warna.tinta : Warna.redup)),
+                Text(sudah ? 'Dikirim ${tanggalJam(terkirim!)}' : keterangan,
+                    style: TextStyle(fontSize: 13, color: sudah ? Warna.hijau : Warna.redup)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          sudah
+              ? TextButton(onPressed: onKirim, child: const Text('Kirim ulang'))
+              : FilledButton.icon(
+                  onPressed: aktif ? onKirim : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Warna.hijau,
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  icon: const Icon(Icons.send_rounded, size: 16),
+                  label: const Text('Kirim'),
+                ),
+        ],
       ),
     );
   }
