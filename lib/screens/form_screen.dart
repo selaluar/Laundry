@@ -62,11 +62,12 @@ class _FormScreenState extends State<FormScreen> {
 
   Future<void> _muatMaster() async {
     try {
-      final hasil = await Future.wait([_repo.daftarLayanan(), _repo.daftarDurasi()]);
+      // ambil semua, lalu sembunyikan yang nonaktif kecuali yang sedang dipakai nota ini
+      final hasil = await Future.wait([_repo.daftarLayanan(semua: true), _repo.daftarDurasi(semua: true)]);
       if (!mounted) return;
       setState(() {
-        _layanan = hasil[0] as List<Layanan>;
-        _durasi = hasil[1] as List<Durasi>;
+        _layanan = (hasil[0] as List<Layanan>).where((x) => x.aktif || x.id == _layananId).toList();
+        _durasi = (hasil[1] as List<Durasi>).where((x) => x.aktif || x.id == _durasiId).toList();
         _layananId ??= _layanan.isNotEmpty ? _layanan.first.id : null;
         _durasiId ??= _durasi.isNotEmpty ? _durasi.first.id : null;
         _memuat = false;
@@ -98,7 +99,61 @@ class _FormScreenState extends State<FormScreen> {
     return ((l.harga + d.biayaTambah) * _jumlah).round();
   }
 
-  double get _langkah => _l?.satuan == 'pcs' ? 1 : 0.5;
+  /// 4 layanan pertama tampil sebagai kotak besar, sisanya lewat tombol "Layanan lain".
+  List<Layanan> get _layananUtama => _layanan.take(4).toList();
+  List<Layanan> get _layananLain => _layanan.skip(4).toList();
+  Layanan? get _lainDipilih {
+    for (final x in _layananLain) {
+      if (x.id == _layananId) return x;
+    }
+    return null;
+  }
+
+  void _pilihLayanan(Layanan x) {
+    setState(() {
+      _layananId = x.id;
+      if (!x.bolehPecahan) _jumlah = _jumlah.roundToDouble().clamp(1.0, 999.0);
+    });
+  }
+
+  Future<void> _bukaLayananLain() async {
+    final dipilih = await showModalBottomSheet<Layanan>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('Layanan lain', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final x in _layananLain)
+                    ListTile(
+                      title: Text(x.nama, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      trailing: Text('${rupiah(x.harga)} / ${x.satuan}'),
+                      selected: x.id == _layananId,
+                      selectedColor: Warna.navy,
+                      onTap: () => Navigator.of(ctx).pop(x),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (dipilih != null) _pilihLayanan(dipilih);
+  }
+
+  double get _langkah => (_l?.bolehPecahan ?? true) ? 0.5 : 1;
 
   void _pesan(String teks) {
     if (!mounted) return;
@@ -259,13 +314,10 @@ class _FormScreenState extends State<FormScreen> {
                   crossAxisSpacing: 8,
                   childAspectRatio: 3.6,
                   children: [
-                    for (final x in _layanan)
+                    for (final x in _layananUtama)
                       _Pilihan(
                         dipilih: x.id == _layananId,
-                        onTap: () => setState(() {
-                          _layananId = x.id;
-                          if (x.satuan == 'pcs') _jumlah = _jumlah.roundToDouble().clamp(1.0, 999.0);
-                        }),
+                        onTap: () => _pilihLayanan(x),
                         child: Row(
                           children: [
                             Expanded(
@@ -280,6 +332,37 @@ class _FormScreenState extends State<FormScreen> {
                       ),
                   ],
                 ),
+                if (_layananLain.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 44,
+                    child: _Pilihan(
+                      dipilih: _lainDipilih != null,
+                      onTap: _bukaLayananLain,
+                      child: Row(
+                        children: [
+                          Icon(_lainDipilih != null ? Icons.check_circle_outline : Icons.add_circle_outline, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _lainDipilih != null
+                                  ? 'Layanan lain: ${_lainDipilih!.nama}'
+                                  : 'Layanan lain (${_layananLain.length})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          if (_lainDipilih != null)
+                            Text('${ribu(_lainDipilih!.harga)}/${_lainDipilih!.satuan}',
+                                style: const TextStyle(fontSize: 12)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.expand_more, size: 20),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 const _Judul('Lama pengerjaan'),
                 Row(
@@ -323,7 +406,7 @@ class _FormScreenState extends State<FormScreen> {
                       style: const TextStyle(fontSize: 13, color: Warna.redup)),
                 ],
                 const SizedBox(height: 16),
-                _Judul(l?.satuan == 'pcs' ? 'Jumlah' : 'Berat'),
+                _Judul(labelJumlah(l?.satuan ?? 'kg')),
                 Row(
                   children: [
                     _TombolAngka(

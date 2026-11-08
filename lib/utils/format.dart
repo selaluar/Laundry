@@ -17,6 +17,13 @@ String jumlahText(num q, String satuan) {
   return '$s $satuan';
 }
 
+/// Label untuk kolom jumlah sesuai satuan: kg -> Berat, m2 -> Luas, lainnya -> Jumlah.
+String labelJumlah(String satuan) => switch (satuan) {
+      'kg' => 'Berat',
+      'm2' => 'Luas',
+      _ => 'Jumlah',
+    };
+
 /// "Kamis, 29 Okt, 09.12"
 String tanggalJam(DateTime d) => DateFormat('EEEE, d MMM, HH.mm', 'id_ID').format(d.toLocal());
 

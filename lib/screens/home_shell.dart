@@ -5,6 +5,7 @@ import '../theme.dart';
 import 'beranda_screen.dart';
 import 'detail_screen.dart';
 import 'form_screen.dart';
+import 'kelola_layanan_screen.dart';
 import 'riwayat_screen.dart';
 import 'staf_screen.dart';
 
@@ -44,6 +45,11 @@ class _HomeShellState extends State<HomeShell> {
         onKelolaStaf: widget.staf.pemilik
             ? () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => StafScreen(saya: widget.staf)),
+                )
+            : null,
+        onKelolaLayanan: widget.staf.pemilik
+            ? () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const KelolaLayananScreen()),
                 )
             : null,
       ),

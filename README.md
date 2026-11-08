@@ -43,8 +43,10 @@ Laundry/
 4. Cek di **Table Editor**: harus ada tabel `layanan`, `durasi`, `pelanggan`,
    `transaksi`.
 
-Lalu jalankan juga `supabase/migrations/0002_staf_dan_pendaftaran.sql` dengan
-cara yang sama (untuk fitur daftar akun & persetujuan staf).
+Lalu jalankan juga, satu per satu dan berurutan, dengan cara yang sama:
+`0002_staf_dan_pendaftaran.sql` (daftar akun & persetujuan staf),
+`0003_satuan_tambahan.sql` (satuan pasang & m2), dan
+`0004_kelola_layanan.sql` (pemilik mengelola layanan & harga).
 
 File SQL ini aman dijalankan ulang; tabel yang sudah ada tidak akan terhapus.
 
@@ -153,9 +155,15 @@ dan Transaksi baru. Folder `desain/logo` berisi logo dan ikon dalam PNG & SVG.
 | Orang tanpa login | Ditolak oleh aturan Row Level Security |
 
 ### Mengubah harga atau menambah layanan
-Buka **Table Editor → layanan** (atau **durasi**), ubah kolom `harga` /
-`biaya_tambah`, atau tambah baris baru. Aplikasi otomatis memakai daftar terbaru.
-Set `aktif` = false untuk menyembunyikan layanan tanpa menghapusnya.
+Masuk sebagai **pemilik**, ketuk lingkaran nama di pojok kanan atas Beranda →
+**Kelola layanan & harga**. Di sana pemilik bisa:
+- mengubah harga layanan dan biaya tambahan Express/Kilat,
+- menambah layanan baru (misal Cuci sepatu per pasang, Cuci karpet per m2),
+- menyembunyikan layanan tanpa menghapus riwayat nota.
+
+Empat layanan aktif teratas tampil sebagai kotak utama di formulir transaksi;
+sisanya muncul di tombol kecil **Layanan lain**. Kasir hanya bisa melihat
+harga, tidak bisa mengubahnya. Harga baru hanya berlaku untuk nota baru.
 
 ### Tabel
 - **layanan**: kode, nama, harga per satuan, satuan (kg/pcs)

@@ -20,13 +20,23 @@ class Layanan {
     required this.nama,
     required this.harga,
     required this.satuan,
+    this.aktif = true,
+    this.urutan = 0,
   });
 
   final int id;
   final String kode;
   final String nama;
   final int harga;
-  final String satuan; // 'kg' atau 'pcs'
+  final String satuan; // 'kg', 'pcs', 'pasang', atau 'm2'
+  final bool aktif;
+  final int urutan;
+
+  /// Satuan yang bisa dipilih pemilik saat membuat layanan.
+  static const pilihanSatuan = ['kg', 'pcs', 'pasang', 'm2'];
+
+  /// Berat & luas bisa setengah (0,5); yang lain dihitung per buah.
+  bool get bolehPecahan => satuan == 'kg' || satuan == 'm2';
 
   factory Layanan.fromMap(Map<String, dynamic> m) => Layanan(
         id: (m['id'] as num).toInt(),
@@ -34,6 +44,8 @@ class Layanan {
         nama: m['nama'] as String,
         harga: (m['harga'] as num).toInt(),
         satuan: m['satuan'] as String,
+        aktif: (m['aktif'] as bool?) ?? true,
+        urutan: (m['urutan'] as num?)?.toInt() ?? 0,
       );
 }
 
@@ -44,6 +56,8 @@ class Durasi {
     required this.nama,
     required this.jam,
     required this.biayaTambah,
+    this.aktif = true,
+    this.urutan = 0,
   });
 
   final int id;
@@ -51,6 +65,8 @@ class Durasi {
   final String nama;
   final int jam;
   final int biayaTambah;
+  final bool aktif;
+  final int urutan;
 
   /// 48 -> "2 hari", 6 -> "6 jam"
   String get lama => jam % 24 == 0 ? '${jam ~/ 24} hari' : '$jam jam';
@@ -61,6 +77,8 @@ class Durasi {
         nama: m['nama'] as String,
         jam: (m['jam'] as num).toInt(),
         biayaTambah: (m['biaya_tambah'] as num).toInt(),
+        aktif: (m['aktif'] as bool?) ?? true,
+        urutan: (m['urutan'] as num?)?.toInt() ?? 0,
       );
 }
 

@@ -343,7 +343,7 @@ class _Rincian extends StatelessWidget {
       child: Column(
         children: [
           baris('Layanan', t.namaLayanan),
-          baris(t.satuan == 'kg' ? 'Berat' : 'Jumlah', jumlahText(t.jumlah, t.satuan)),
+          baris(labelJumlah(t.satuan), jumlahText(t.jumlah, t.satuan)),
           baris('Harga', harga),
           baris('Catatan', (t.catatan ?? '').isEmpty ? '-' : t.catatan!),
           Padding(

@@ -17,6 +17,7 @@ class BerandaScreen extends StatefulWidget {
     required this.onLihatSemua,
     required this.staf,
     this.onKelolaStaf,
+    this.onKelolaLayanan,
   });
 
   final Future<void> Function() onTransaksiBaru;
@@ -25,6 +26,9 @@ class BerandaScreen extends StatefulWidget {
 
   /// Hanya diisi untuk pemilik.
   final VoidCallback? onKelolaStaf;
+
+  /// Hanya diisi untuk pemilik: ubah harga & tambah layanan.
+  final VoidCallback? onKelolaLayanan;
 
   @override
   State<BerandaScreen> createState() => _BerandaScreenState();
@@ -136,6 +140,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   onSelected: (pilihan) {
                     if (pilihan == 'staf') {
                       widget.onKelolaStaf?.call();
+                    } else if (pilihan == 'layanan') {
+                      widget.onKelolaLayanan?.call();
                     } else if (pilihan == 'sandi') {
                       _gantiSandi();
                     } else {
@@ -149,6 +155,8 @@ class _BerandaScreenState extends State<BerandaScreen> {
                     ),
                     if (widget.onKelolaStaf != null)
                       const PopupMenuItem(value: 'staf', child: Text('Kelola staf')),
+                    if (widget.onKelolaLayanan != null)
+                      const PopupMenuItem(value: 'layanan', child: Text('Kelola layanan & harga')),
                     const PopupMenuItem(value: 'sandi', child: Text('Ganti kata sandi')),
                     const PopupMenuItem(value: 'keluar', child: Text('Keluar')),
                   ],

@@ -12,14 +12,55 @@ class LaundryRepository {
 
   // ---------- Master data ----------
 
-  Future<List<Layanan>> daftarLayanan() async {
-    final rows = await _db.from('layanan').select().eq('aktif', true).order('urutan');
+  /// [semua] = true juga mengambil yang dinonaktifkan (untuk halaman kelola).
+  Future<List<Layanan>> daftarLayanan({bool semua = false}) async {
+    var q = _db.from('layanan').select();
+    if (!semua) q = q.eq('aktif', true);
+    final rows = await q.order('urutan').order('id');
     return rows.map(Layanan.fromMap).toList();
   }
 
-  Future<List<Durasi>> daftarDurasi() async {
-    final rows = await _db.from('durasi').select().eq('aktif', true).order('urutan');
+  Future<List<Durasi>> daftarDurasi({bool semua = false}) async {
+    var q = _db.from('durasi').select();
+    if (!semua) q = q.eq('aktif', true);
+    final rows = await q.order('urutan').order('id');
     return rows.map(Durasi.fromMap).toList();
+  }
+
+  /// Tambah layanan baru (id null) atau ubah layanan. Hanya pemilik yang diizinkan database.
+  Future<void> simpanLayanan({
+    int? id,
+    required String nama,
+    required int harga,
+    required String satuan,
+    required bool aktif,
+    int? urutan,
+  }) async {
+    final data = <String, dynamic>{'nama': nama, 'harga': harga, 'satuan': satuan, 'aktif': aktif};
+    if (urutan != null) data['urutan'] = urutan;
+    if (id == null) {
+      await _db.from('layanan').insert(data);
+    } else {
+      await _db.from('layanan').update(data).eq('id', id);
+    }
+  }
+
+  /// Tambah atau ubah lama pengerjaan (misal Reguler 2 hari).
+  Future<void> simpanDurasi({
+    int? id,
+    required String nama,
+    required int jam,
+    required int biayaTambah,
+    required bool aktif,
+    int? urutan,
+  }) async {
+    final data = <String, dynamic>{'nama': nama, 'jam': jam, 'biaya_tambah': biayaTambah, 'aktif': aktif};
+    if (urutan != null) data['urutan'] = urutan;
+    if (id == null) {
+      await _db.from('durasi').insert(data);
+    } else {
+      await _db.from('durasi').update(data).eq('id', id);
+    }
   }
 
   Future<List<Pelanggan>> daftarPelanggan() async {
