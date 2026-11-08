@@ -30,6 +30,9 @@ class _FormScreenState extends State<FormScreen> {
   double _jumlah = 1;
   bool _lunas = true;
   bool _memuat = true;
+
+  /// true kalau kotak "More" sedang dibuka (semua layanan tampil di grid).
+  bool _semuaLayanan = false;
   bool _menyimpan = false;
   String? _galatNama;
 
@@ -99,15 +102,16 @@ class _FormScreenState extends State<FormScreen> {
     return ((l.harga + d.biayaTambah) * _jumlah).round();
   }
 
-  /// 4 layanan pertama tampil sebagai kotak, ditambah kotak "+ More" yang membuka semua layanan.
-  List<Layanan> get _layananUtama => _layanan.take(4).toList();
-  List<Layanan> get _layananLain => _layanan.skip(4).toList();
-  Layanan? get _lainDipilih {
-    for (final x in _layananLain) {
-      if (x.id == _layananId) return x;
-    }
-    return null;
+  /// 4 layanan pertama tampil sebagai kotak. Kotak "More" membuka semua layanan
+  /// sebagai kotak tambahan di grid yang sama.
+  int get _jumlahLain => _layanan.length > 4 ? _layanan.length - 4 : 0;
+
+  bool get _tampilSemua {
+    final idx = _layanan.indexWhere((x) => x.id == _layananId);
+    return _semuaLayanan || idx >= 4;
   }
+
+  List<Layanan> get _layananTampil => _tampilSemua ? _layanan : _layanan.take(4).toList();
 
   void _pilihLayanan(Layanan x) {
     setState(() {
@@ -116,41 +120,17 @@ class _FormScreenState extends State<FormScreen> {
     });
   }
 
-  Future<void> _bukaLayananLain() async {
-    final dipilih = await showModalBottomSheet<Layanan>(
-      context: context,
-      showDragHandle: true,
-      backgroundColor: Colors.white,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Text('Semua layanan', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final x in _layanan)
-                    ListTile(
-                      title: Text(x.nama, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      trailing: Text('${rupiah(x.harga)} / ${x.satuan}'),
-                      selected: x.id == _layananId,
-                      selectedColor: Warna.navy,
-                      onTap: () => Navigator.of(ctx).pop(x),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    if (dipilih != null) _pilihLayanan(dipilih);
+  void _toggleSemuaLayanan() {
+    setState(() {
+      if (_tampilSemua) {
+        // ditutup: kalau layanan terpilih ada di luar 4 utama, kembali ke layanan pertama
+        final idx = _layanan.indexWhere((x) => x.id == _layananId);
+        if (idx >= 4) _layananId = _layanan.first.id;
+        _semuaLayanan = false;
+      } else {
+        _semuaLayanan = true;
+      }
+    });
   }
 
   double get _langkah => (_l?.bolehPecahan ?? true) ? 0.5 : 1;
@@ -314,7 +294,7 @@ class _FormScreenState extends State<FormScreen> {
                   crossAxisSpacing: 8,
                   childAspectRatio: 3.6,
                   children: [
-                    for (final x in _layananUtama)
+                    for (final x in _layananTampil)
                       _Pilihan(
                         dipilih: x.id == _layananId,
                         onTap: () => _pilihLayanan(x),
@@ -330,28 +310,22 @@ class _FormScreenState extends State<FormScreen> {
                           ],
                         ),
                       ),
-                    if (_layananLain.isNotEmpty)
+                    if (_jumlahLain > 0)
                       _Pilihan(
-                        dipilih: _lainDipilih != null,
-                        onTap: _bukaLayananLain,
+                        dipilih: false,
+                        onTap: _toggleSemuaLayanan,
                         child: Row(
                           children: [
-                            const Icon(Icons.add, size: 18),
+                            Icon(_tampilSemua ? Icons.remove : Icons.add, size: 18, color: Warna.navy),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                _lainDipilih?.nama ?? 'More',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                                _tampilSemua ? 'Tutup' : 'More',
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Warna.navy),
                               ),
                             ),
-                            Text(
-                              _lainDipilih != null
-                                  ? '${ribu(_lainDipilih!.harga)}/${_lainDipilih!.satuan}'
-                                  : '${_layananLain.length} lagi',
-                              style: const TextStyle(fontSize: 12),
-                            ),
+                            if (!_tampilSemua)
+                              Text('$_jumlahLain lagi', style: const TextStyle(fontSize: 12, color: Warna.redup)),
                           ],
                         ),
                       ),
