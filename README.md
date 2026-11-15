@@ -47,7 +47,10 @@ Lalu jalankan juga, satu per satu dan berurutan, dengan cara yang sama:
 `0002_staf_dan_pendaftaran.sql` (daftar akun & persetujuan staf),
 `0003_satuan_tambahan.sql` (satuan pasang & m2), dan
 `0004_kelola_layanan.sql` (pemilik mengelola layanan & harga),
-`0005_catatan_whatsapp.sql` (catatan pesan WhatsApp ke pelanggan).
+`0005_catatan_whatsapp.sql` (catatan pesan WhatsApp ke pelanggan),
+`0006_harga_rancangan.sql` (harga sesuai rancangan: Reguler Rp7.000/kg,
+Express 1 hari Rp12.000/kg, Kilat tidak dipakai, plus layanan sprei, bed cover,
+selimut, gorden, karpet, sepatu, tas, boneka, dan jas yang dikelompokkan).
 
 File SQL ini aman dijalankan ulang; tabel yang sudah ada tidak akan terhapus.
 
@@ -129,7 +132,7 @@ flutter run
 Tekan **Daftar** untuk membuat akun pertama (otomatis jadi pemilik).
 
 ### 6. Pasang ikon aplikasi (sekali saja)
-Supaya ikon di HP/Chrome memakai logo Isih Express, jalankan:
+Supaya ikon di HP/Chrome memakai logo baru (mesin cuci + gelembung), jalankan:
 ```
 dart run flutter_launcher_icons
 ```
@@ -137,9 +140,24 @@ dart run flutter_launcher_icons
 ---
 
 ## Desain
-Folder `desain/layar` berisi gambar HD tiap layar sesuai prototipe:
-Beranda, Riwayat transaksi, Detail transaksi (sedang dicuci & sudah diambil),
-dan Transaksi baru. Folder `desain/logo` berisi logo dan ikon dalam PNG & SVG.
+Tampilan aplikasi mengikuti prototipe UI/UX "Laundry Isih Express – Prinsip UI/UX"
+(4 layar: Beranda, Daftar nota, Nota baru, Detail nota) dan memakai logo
+**Laundry App – Cepat, Bersih, Praktis**.
+
+| Prinsip | Di aplikasi |
+|---|---|
+| Status sistem terlihat | Tanda "Tersinkron" di Beranda, progres Dicuci → Selesai → Diambil, total dihitung langsung, tombol "Menyimpan…" |
+| Bahasa sehari-hari | Sedang dicuci, Siap diambil, Sudah diambil, Belum bayar |
+| Kendali pengguna | Tombol **Urungkan** setelah ubah status atau status bayar; menutup formulir yang sudah diisi minta konfirmasi |
+| Konsisten | Kartu nota sama di Beranda dan Daftar nota; warna status tetap |
+| Mencegah kesalahan | Layanan & lama pengerjaan dipilih, berat pakai − / +, tombol Simpan aktif kalau isian benar (alasannya tertulis), peringatan sebelum menyerahkan cucian yang belum dibayar |
+| Mengenali, bukan mengingat | Ketik nama → pelanggan lama muncul dan nomor WA terisi sendiri |
+| Efisien | Tombol Nota baru di tengah menu bawah, kartu "Siap diambil" langsung membuka daftar tersaring, ketuk angka berat untuk mengetik hasil timbangan |
+| Minimalis & aksesibel | Kontras teks minimal 4,5:1, tombol minimal 44 px, status ditulis dengan teks (bukan hanya warna) |
+
+Folder `desain/logo` berisi logo baru (`logo-laundry-app.png`) dan ikon
+aplikasi; logo lama Isih Express disimpan di `desain/logo/lama`. Folder
+`desain/layar` berisi gambar layar versi sebelumnya.
 
 ---
 
@@ -149,7 +167,7 @@ dan Transaksi baru. Folder `desain/logo` berisi logo dan ikon dalam PNG & SVG.
 |---|---|
 | Simpan transaksi baru | Fungsi `simpan_transaksi` membuat/memakai ulang pelanggan (berdasarkan nomor WA), lalu membuat nota dengan nomor urut otomatis |
 | Harga & total | Disalin dari tabel `layanan` + `durasi` saat nota dibuat, jadi riwayat tidak berubah kalau harga dinaikkan |
-| Timer "sisa waktu" | `target_selesai_at` = waktu masuk + jam pengerjaan (Reguler 48 jam, Express 24, Kilat 6) |
+| Keterangan waktu | `target_selesai_at` = waktu masuk + jam pengerjaan (Reguler 48 jam, Express 24 jam) |
 | Tandai selesai / diambil | Kolom `status` diubah; waktu `selesai_at` / `diambil_at` dicatat otomatis |
 | Beranda | Fungsi `ringkasan_hari_ini` menghitung nota masuk, siap diambil, dan uang masuk hari ini (WIB) |
 | HP kasir lain menambah nota | Daftar ikut ter-update (fitur Realtime) |
@@ -172,17 +190,17 @@ dan Transaksi baru. Folder `desain/logo` berisi logo dan ikon dalam PNG & SVG.
 ### Mengubah harga atau menambah layanan
 Masuk sebagai **pemilik**, ketuk lingkaran nama di pojok kanan atas Beranda →
 **Kelola layanan & harga**. Di sana pemilik bisa:
-- mengubah harga layanan dan biaya tambahan Express/Kilat,
+- mengubah harga layanan dan biaya tambahan Express,
 - menambah layanan baru (misal Cuci sepatu per pasang, Cuci karpet per m2),
 - menyembunyikan layanan tanpa menghapus riwayat nota.
 
-Empat layanan aktif teratas tampil sebagai kotak utama di formulir transaksi;
-sisanya bisa dipilih lewat kotak **+ More** (yang menampilkan semua layanan). Kasir hanya bisa melihat
+Di formulir nota, layanan aktif tampil berkelompok (Kiloan, Perlengkapan rumah,
+Barang khusus) sesuai kelompok yang dipilih pemilik. Kasir hanya bisa melihat
 harga, tidak bisa mengubahnya. Harga baru hanya berlaku untuk nota baru.
 
 ### Tabel
-- **layanan**: kode, nama, harga per satuan, satuan (kg/pcs)
-- **durasi**: Reguler/Express/Kilat, jam pengerjaan, biaya tambahan per satuan
+- **layanan**: kode, nama, harga per satuan, satuan (kg/pcs/pasang/m2), kelompok
+- **durasi**: Reguler/Express, jam pengerjaan, biaya tambahan per satuan
 - **pelanggan**: nama, nomor WA (unik)
 - **transaksi**: nomor nota, pelanggan, layanan, durasi, jumlah, total,
   status (dicuci/selesai/diambil), lunas, catatan, waktu masuk/target/selesai/diambil
@@ -192,7 +210,8 @@ harga, tidak bisa mengubahnya. Harga baru hanya berlaku untuk nota baru.
 
 ## Tahap berikutnya (belum dibuat)
 - Halaman **Pelanggan** (daftar & riwayat per pelanggan)
-- Halaman **Laporan** (pendapatan harian/bulanan, ekspor Excel)
+- Halaman **Laporan** untuk pemilik (grafik pie jenis pesanan, grafik batang
+  omzet per bulan dibanding bulan lalu, pengeluaran & laba, ekspor Excel)
 - Peran **pemilik vs kasir** (misalnya kasir tidak boleh menghapus nota)
 - Login dengan akun Google, lewat Google Cloud Console (OAuth) + Supabase Auth
 - Notifikasi ke HP saat cucian lewat target, lewat Firebase Cloud Messaging

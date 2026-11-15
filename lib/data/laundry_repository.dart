@@ -34,9 +34,11 @@ class LaundryRepository {
     required int harga,
     required String satuan,
     required bool aktif,
+    String? kelompok,
     int? urutan,
   }) async {
     final data = <String, dynamic>{'nama': nama, 'harga': harga, 'satuan': satuan, 'aktif': aktif};
+    if (kelompok != null) data['kelompok'] = kelompok;
     if (urutan != null) data['urutan'] = urutan;
     if (id == null) {
       await _db.from('layanan').insert(data);
@@ -156,8 +158,11 @@ class LaundryRepository {
     await _db.from('transaksi').update({kolom: DateTime.now().toUtc().toIso8601String()}).eq('id', id);
   }
 
-  Future<void> tandaiLunas(String id) async {
-    await _db.from('transaksi').update({'lunas': true}).eq('id', id);
+  Future<void> tandaiLunas(String id) => aturLunas(id, true);
+
+  /// Ubah status bayar (dipakai juga untuk tombol "Urungkan").
+  Future<void> aturLunas(String id, bool lunas) async {
+    await _db.from('transaksi').update({'lunas': lunas}).eq('id', id);
   }
 
   Future<void> hapusTransaksi(String id) async {

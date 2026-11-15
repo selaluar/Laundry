@@ -9,7 +9,8 @@ import 'kelola_layanan_screen.dart';
 import 'riwayat_screen.dart';
 import 'staf_screen.dart';
 
-/// Kerangka utama dengan menu bawah: Beranda, Riwayat, Pelanggan, Laporan.
+/// Kerangka utama dengan menu bawah: Beranda, Nota baru (tombol tengah), Daftar nota.
+/// Ikon menu selalu disertai teks supaya mudah dikenali.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.staf});
 
@@ -23,8 +24,18 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
 
-  /// Buka form transaksi baru, lalu langsung tampilkan detailnya setelah disimpan.
-  Future<void> bukaTransaksiBaru(BuildContext context) async {
+  /// Saringan awal Daftar nota, diatur dari Beranda (misal kartu "Siap diambil").
+  final _filterDaftar = ValueNotifier<String>('semua');
+
+  @override
+  void dispose() {
+    _filterDaftar.dispose();
+    super.dispose();
+  }
+
+  /// Buka formulir nota baru, lalu tampilkan detailnya setelah disimpan
+  /// beserta tawaran mengirim rincian biaya ke WhatsApp pelanggan.
+  Future<void> bukaNotaBaru(BuildContext context) async {
     final hasil = await Navigator.of(context).push<Transaksi>(
       MaterialPageRoute(builder: (_) => const FormScreen()),
     );
@@ -35,12 +46,17 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  void _keDaftar(String filter) {
+    _filterDaftar.value = filter;
+    setState(() => _tab = 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final halaman = [
       BerandaScreen(
-        onTransaksiBaru: () => bukaTransaksiBaru(context),
-        onLihatSemua: () => setState(() => _tab = 1),
+        onNotaBaru: () => bukaNotaBaru(context),
+        onLihatDaftar: _keDaftar,
         staf: widget.staf,
         onKelolaStaf: widget.staf.pemilik
             ? () => Navigator.of(context).push(
@@ -53,47 +69,113 @@ class _HomeShellState extends State<HomeShell> {
                 )
             : null,
       ),
-      RiwayatScreen(onTransaksiBaru: () => bukaTransaksiBaru(context)),
-      const _SegeraHadir(judul: 'Pelanggan'),
-      const _SegeraHadir(judul: 'Laporan'),
+      RiwayatScreen(filter: _filterDaftar),
     ];
 
     return Scaffold(
       body: IndexedStack(index: _tab, children: halaman),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        backgroundColor: Colors.white,
-        indicatorColor: Warna.biruMuda,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Beranda'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Riwayat'),
-          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Pelanggan'),
-          NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'Laporan'),
-        ],
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Warna.garisTipis)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+            child: Row(
+              children: [
+                _ItemMenu(
+                  label: 'Beranda',
+                  ikon: Icons.home_outlined,
+                  ikonAktif: Icons.home_rounded,
+                  aktif: _tab == 0,
+                  onTap: () => setState(() => _tab = 0),
+                ),
+                _ItemMenu(
+                  label: 'Nota baru',
+                  ikon: Icons.add_rounded,
+                  utama: true,
+                  onTap: () => bukaNotaBaru(context),
+                ),
+                _ItemMenu(
+                  label: 'Daftar nota',
+                  ikon: Icons.format_list_bulleted_rounded,
+                  aktif: _tab == 1,
+                  onTap: () => _keDaftar('semua'),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-class _SegeraHadir extends StatelessWidget {
-  const _SegeraHadir({required this.judul});
+class _ItemMenu extends StatelessWidget {
+  const _ItemMenu({
+    required this.label,
+    required this.ikon,
+    required this.onTap,
+    this.ikonAktif,
+    this.aktif = false,
+    this.utama = false,
+  });
 
-  final String judul;
+  final String label;
+  final IconData ikon;
+  final IconData? ikonAktif;
+  final bool aktif;
+
+  /// Tombol tengah yang menonjol (Nota baru).
+  final bool utama;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(judul, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 12),
-            const Text('Halaman ini akan dibuat di tahap berikutnya.',
-                style: TextStyle(fontSize: 15, color: Warna.redup)),
-          ],
+    final warna = (aktif || utama) ? Warna.biruTinta : Warna.redup;
+    final Widget penanda = utama
+        ? Container(
+            width: 56,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Warna.navy,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: const [BoxShadow(color: Color(0x4D0B5CAD), blurRadius: 12, offset: Offset(0, 4))],
+            ),
+            child: Icon(ikon, color: Colors.white, size: 24),
+          )
+        : AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: 56,
+            height: 32,
+            decoration: BoxDecoration(
+              color: aktif ? Warna.biruMuda : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Icon(aktif ? (ikonAktif ?? ikon) : ikon, color: warna, size: 22),
+          );
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: aktif,
+        label: label,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 60,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                penanda,
+                const SizedBox(height: 4),
+                Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: warna)),
+              ],
+            ),
+          ),
         ),
       ),
     );

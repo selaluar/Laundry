@@ -9,22 +9,25 @@ import '../theme.dart';
 import '../widgets/nota_tile.dart';
 import 'detail_screen.dart';
 
+/// Daftar nota: cari nama / nomor nota / nomor WA, lalu saring menurut status.
+/// Setiap saringan menunjukkan jumlah notanya.
 class RiwayatScreen extends StatefulWidget {
-  const RiwayatScreen({super.key, required this.onTransaksiBaru});
+  const RiwayatScreen({super.key, required this.filter});
 
-  final Future<void> Function() onTransaksiBaru;
+  /// Saringan yang sedang aktif. Bisa diubah dari Beranda.
+  final ValueNotifier<String> filter;
 
   @override
   State<RiwayatScreen> createState() => _RiwayatScreenState();
 }
 
 class _RiwayatScreenState extends State<RiwayatScreen> {
-  static const _filter = <(String, String)>[
+  static const _pilihan = <(String, String)>[
     ('semua', 'Semua'),
     ('dicuci', 'Dicuci'),
-    ('selesai', 'Selesai'),
+    ('selesai', 'Siap diambil'),
     ('diambil', 'Diambil'),
-    ('belum', 'Belum lunas'),
+    ('belum', 'Belum bayar'),
   ];
 
   final _repo = LaundryRepository();
@@ -32,17 +35,19 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   RealtimeChannel? _channel;
   Timer? _jeda;
   Timer? _detak;
-  String _filterAktif = 'semua';
   List<Transaksi> _data = [];
   bool _memuat = true;
   String? _galat;
 
+  String get _filter => widget.filter.value;
+
   @override
   void initState() {
     super.initState();
+    widget.filter.addListener(_filterBerubah);
     _muat();
     _channel = _repo.pantauTransaksi(_muat);
-    // perbarui teks "sisa ..." setiap menit
+    // perbarui teks waktu setiap menit
     _detak = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -50,6 +55,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
 
   @override
   void dispose() {
+    widget.filter.removeListener(_filterBerubah);
     _jeda?.cancel();
     _detak?.cancel();
     _cari.dispose();
@@ -57,9 +63,13 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     super.dispose();
   }
 
+  void _filterBerubah() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _muat() async {
     try {
-      final data = await _repo.daftarTransaksi(filter: _filterAktif, cari: _cari.text);
+      final data = await _repo.daftarTransaksi(cari: _cari.text, batas: 300);
       if (!mounted) return;
       setState(() {
         _data = data;
@@ -69,16 +79,37 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _galat = 'Gagal memuat riwayat. Tarik ke bawah untuk mencoba lagi.';
+        _galat = 'Gagal memuat daftar nota. Periksa internet, lalu tarik layar ke bawah.';
         _memuat = false;
       });
     }
   }
 
   void _saatMengetik(String _) {
+    setState(() {}); // tampilkan/sembunyikan tombol hapus pencarian
     _jeda?.cancel();
     _jeda = Timer(const Duration(milliseconds: 350), _muat);
   }
+
+  void _hapusCari() {
+    _cari.clear();
+    _muat();
+    setState(() {});
+  }
+
+  void _tampilkanSemua() {
+    _cari.clear();
+    widget.filter.value = 'semua';
+    _muat();
+  }
+
+  bool _cocok(Transaksi t, String kode) => switch (kode) {
+        'dicuci' => t.status == StatusCucian.dicuci,
+        'selesai' => t.status == StatusCucian.selesai,
+        'diambil' => t.status == StatusCucian.diambil,
+        'belum' => !t.lunas,
+        _ => true,
+      };
 
   Future<void> _bukaDetail(Transaksi t) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailScreen(id: t.id)));
@@ -88,100 +119,157 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
   @override
   Widget build(BuildContext context) {
     final sekarang = DateTime.now();
-    return Scaffold(
-      backgroundColor: Warna.latar,
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Transaksi baru',
-        backgroundColor: Warna.nota,
-        foregroundColor: Warna.tinta,
-        onPressed: () async {
-          await widget.onTransaksiBaru();
-          _muat();
-        },
-        child: const Icon(Icons.add, size: 28),
-      ),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('Riwayat transaksi', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _cari,
-                    onChanged: _saatMengetik,
-                    textInputAction: TextInputAction.search,
-                    decoration: const InputDecoration(
-                      hintText: 'Cari nama, nomor nota, atau HP',
-                      prefixIcon: Icon(Icons.search),
+    final tampil = _data.where((t) => _cocok(t, _filter)).toList();
+    final kataCari = _cari.text.trim();
+
+    return SafeArea(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Expanded(
+                      child: Text('Daftar nota', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                    ),
+                    Text('${_data.length} nota',
+                        style: const TextStyle(fontSize: 13, color: Warna.redup, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: _cari,
+                  onChanged: _saatMengetik,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama, no. nota, atau nomor WA',
+                    prefixIcon: const Icon(Icons.search_rounded, color: Warna.redup),
+                    suffixIcon: _cari.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Hapus pencarian',
+                            onPressed: _hapusCari,
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: _pilihan.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final (kode, label) = _pilihan[i];
+                final aktif = kode == _filter;
+                final jumlah = _data.where((t) => _cocok(t, kode)).length;
+                return Semantics(
+                  button: true,
+                  selected: aktif,
+                  child: Material(
+                    color: aktif ? Warna.tinta : Colors.white,
+                    shape: StadiumBorder(side: BorderSide(color: aktif ? Warna.tinta : Warna.garis, width: 1.5)),
+                    child: InkWell(
+                      customBorder: const StadiumBorder(),
+                      onTap: () => widget.filter.value = kode,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Center(
+                          child: Text(
+                            _memuat ? label : '$label ($jumlah)',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: aktif ? Colors.white : Warna.tinta,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 36,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                itemCount: _filter.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) {
-                  final (kode, label) = _filter[i];
-                  final aktif = kode == _filterAktif;
-                  return ChoiceChip(
-                    label: Text(label),
-                    selected: aktif,
-                    showCheckmark: false,
-                    selectedColor: Warna.navy,
-                    backgroundColor: Colors.white,
-                    labelStyle: TextStyle(color: aktif ? Colors.white : const Color(0xFF2B3456)),
-                    side: BorderSide(color: aktif ? Warna.navy : Warna.garis),
-                    shape: const StadiumBorder(),
-                    onSelected: (_) {
-                      setState(() => _filterAktif = kode);
-                      _muat();
-                    },
-                  );
-                },
-              ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _muat,
+              child: _memuat
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                      itemCount: tampil.isEmpty ? 1 : tampil.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, i) {
+                        if (tampil.isEmpty) {
+                          return _Kosong(
+                            judul: _galat ??
+                                (kataCari.isNotEmpty
+                                    ? 'Tidak ada nota untuk "$kataCari"'
+                                    : 'Belum ada nota dengan status ini'),
+                            galat: _galat != null,
+                            onTampilkanSemua: _tampilkanSemua,
+                          );
+                        }
+                        final t = tampil[i];
+                        return NotaTile(transaksi: t, sekarang: sekarang, onTap: () => _bukaDetail(t));
+                      },
+                    ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-              child: Text('${_data.length} nota', style: const TextStyle(fontSize: 14, color: Warna.redup)),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _muat,
-                child: _memuat
-                    ? const Center(child: CircularProgressIndicator())
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 96),
-                        itemCount: _data.isEmpty ? 1 : _data.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (_, i) {
-                          if (_data.isEmpty) {
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                _galat ?? 'Tidak ada transaksi yang cocok. Coba kata kunci lain atau pilih filter Semua.',
-                                style: const TextStyle(fontSize: 14, color: Warna.redup),
-                              ),
-                            );
-                          }
-                          final t = _data[i];
-                          return NotaTile(transaksi: t, sekarang: sekarang, onTap: () => _bukaDetail(t));
-                        },
-                      ),
-              ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Keadaan kosong yang memberi jalan keluar, bukan sekadar "tidak ada data".
+class _Kosong extends StatelessWidget {
+  const _Kosong({required this.judul, required this.onTampilkanSemua, this.galat = false});
+
+  final String judul;
+  final bool galat;
+  final VoidCallback onTampilkanSemua;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Warna.garisTipis),
+      ),
+      child: Column(
+        children: [
+          Icon(galat ? Icons.cloud_off_rounded : Icons.search_off_rounded, size: 36, color: const Color(0xFF6B7886)),
+          const SizedBox(height: 12),
+          Text(judul,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: galat ? Warna.merah : Warna.tinta)),
+          if (!galat) ...[
+            const SizedBox(height: 6),
+            const Text('Periksa ejaan nama, atau tampilkan semua nota.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Warna.redup)),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: onTampilkanSemua,
+              style: gayaSekunder(),
+              child: const Text('Tampilkan semua nota'),
             ),
           ],
-        ),
+        ],
       ),
     );
   }

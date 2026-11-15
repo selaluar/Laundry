@@ -22,6 +22,7 @@ class Layanan {
     required this.satuan,
     this.aktif = true,
     this.urutan = 0,
+    this.kelompok,
   });
 
   final int id;
@@ -32,8 +33,20 @@ class Layanan {
   final bool aktif;
   final int urutan;
 
+  /// 'kiloan', 'rumah', atau 'barang' (lihat [pilihanKelompok]). Bisa kosong.
+  final String? kelompok;
+
   /// Satuan yang bisa dipilih pemilik saat membuat layanan.
   static const pilihanSatuan = ['kg', 'pcs', 'pasang', 'm2'];
+
+  /// Kelompok layanan untuk formulir dan laporan.
+  static const pilihanKelompok = <String, String>{
+    'kiloan': 'Kiloan',
+    'rumah': 'Perlengkapan rumah',
+    'barang': 'Barang khusus',
+  };
+
+  String get namaKelompok => pilihanKelompok[kelompok] ?? 'Layanan lain';
 
   /// Berat & luas bisa setengah (0,5); yang lain dihitung per buah.
   bool get bolehPecahan => satuan == 'kg' || satuan == 'm2';
@@ -46,6 +59,7 @@ class Layanan {
         satuan: m['satuan'] as String,
         aktif: (m['aktif'] as bool?) ?? true,
         urutan: (m['urutan'] as num?)?.toInt() ?? 0,
+        kelompok: m['kelompok'] as String?,
       );
 }
 

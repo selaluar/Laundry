@@ -34,4 +34,12 @@ void main() {
     expect(t.lamaDurasi, '2 hari');
     expect(t.lewatTarget(DateTime.utc(2026, 11, 1)), isTrue);
   });
+
+  test('waktu relatif dan nomor WA', () {
+    final kini = DateTime(2026, 11, 12, 11, 25);
+    expect(waktuRelatif(DateTime(2026, 11, 12, 9, 15), kini), 'Hari ini, 09.15');
+    expect(waktuRelatif(DateTime(2026, 11, 13, 9, 15), kini, kapital: false), 'besok, 09.15');
+    expect(waktuRelatif(DateTime(2026, 11, 11, 16, 20), kini), 'Kemarin, 16.20');
+    expect(nomorRapi('081266001234'), '0812-6600-1234');
+  });
 }

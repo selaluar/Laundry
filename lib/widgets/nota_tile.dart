@@ -4,238 +4,193 @@ import '../models/models.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 
-/// Label kecil berwarna, misal "Dicuci", "Lunas".
+/// Label status berbentuk pil, misal "Sedang dicuci", "Siap diambil".
+/// Status selalu ditulis dengan teks, bukan hanya warna.
 class Lencana extends StatelessWidget {
-  const Lencana(this.teks, {super.key, required this.latar, required this.warna});
+  const Lencana(this.teks, {super.key, required this.latar, required this.warna, this.ikon});
 
   final String teks;
   final Color latar;
   final Color warna;
+  final IconData? ikon;
 
-  factory Lencana.status(Transaksi t, DateTime sekarang) {
-    if (t.lewatTarget(sekarang)) {
-      return const Lencana('Lewat target', latar: Warna.oranyeMuda, warna: Warna.oranye);
-    }
-    return switch (t.status) {
-      StatusCucian.dicuci => const Lencana('Dicuci', latar: Warna.biruMuda, warna: Warna.navy),
-      StatusCucian.selesai => const Lencana('Selesai', latar: Warna.tealMuda, warna: Warna.tealTinta),
-      StatusCucian.diambil => const Lencana('Diambil', latar: Warna.abuMuda, warna: Warna.abuTinta),
-    };
-  }
+  factory Lencana.status(Transaksi t, DateTime sekarang) => switch (t.status) {
+        StatusCucian.dicuci => const Lencana('Sedang dicuci', latar: Warna.biruMuda, warna: Warna.biruTinta),
+        StatusCucian.selesai => const Lencana('Siap diambil', latar: Warna.oranyeMuda, warna: Warna.oranye),
+        StatusCucian.diambil => const Lencana('Sudah diambil', latar: Warna.abuMuda, warna: Warna.abuTinta),
+      };
 
-  factory Lencana.bayar(Transaksi t) => t.lunas
-      ? const Lencana('Lunas', latar: Warna.abuMuda, warna: Warna.abuTinta)
-      : const Lencana('Belum lunas', latar: Warna.oranyeMuda, warna: Warna.oranye);
+  /// "Sudah dikabari" / "Belum dikabari" untuk cucian yang siap diambil.
+  factory Lencana.kabar(Transaksi t) => t.waSelesaiAt != null
+      ? const Lencana('Sudah dikabari', latar: Warna.hijauMuda, warna: Warna.hijau, ikon: Icons.chat_bubble_outline)
+      : const Lencana('Belum dikabari', latar: Warna.oranyeMuda, warna: Warna.oranye, ikon: Icons.chat_bubble_outline);
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: latar, borderRadius: BorderRadius.circular(6)),
-      child: Text(teks, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: warna)),
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(color: latar, borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (ikon != null) ...[
+            Icon(ikon, size: 13, color: warna),
+            const SizedBox(width: 5),
+          ],
+          Text(teks, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: warna)),
+        ],
+      ),
     );
   }
 }
 
-/// Kartu nota bergaya karcis untuk daftar Beranda & Riwayat:
-/// potongan nota biru dengan ikon mesin cuci, nama, total, layanan,
-/// nomor WhatsApp pelanggan beserta status kabarnya, dan label status.
+/// Teks waktu di kartu nota, misal "Selesai besok, 09.15" atau
+/// "Harus selesai 2 jam lagi". [mendesak] true kalau perlu diperhatikan.
+({String teks, bool mendesak}) keteranganWaktu(Transaksi t, DateTime sekarang) {
+  switch (t.status) {
+    case StatusCucian.dicuci:
+      final sisa = t.targetSelesaiAt.difference(sekarang);
+      if (sisa.isNegative) return (teks: 'Lewat target ${lamaWaktu(sisa)}', mendesak: true);
+      if (sisa.inMinutes <= 180) return (teks: 'Harus selesai ${lamaWaktu(sisa)} lagi', mendesak: true);
+      return (teks: 'Selesai ${waktuRelatif(t.targetSelesaiAt, sekarang, kapital: false)}', mendesak: false);
+    case StatusCucian.selesai:
+      final sejak = t.selesaiAt ?? t.targetSelesaiAt;
+      final teks = hariSama(sejak, sekarang)
+          ? 'Siap diambil sejak ${waktuRelatif(sejak, sekarang).split(', ').last}'
+          : 'Siap diambil sejak ${waktuRelatif(sejak, sekarang, kapital: false)}';
+      return (teks: teks, mendesak: false);
+    case StatusCucian.diambil:
+      final kapan = t.diambilAt ?? t.masukAt;
+      return (teks: 'Diambil ${waktuRelatif(kapan, sekarang, kapital: false)}', mendesak: false);
+  }
+}
+
+/// Kartu nota untuk Beranda & Daftar nota:
+/// nama + status, nomor nota + layanan + total, lalu waktu + status bayar.
 class NotaTile extends StatelessWidget {
   const NotaTile({
     super.key,
     required this.transaksi,
     required this.sekarang,
     required this.onTap,
-    this.onKabari,
+    this.tampilKabar = false,
+    this.tampilBayar = true,
   });
 
   final Transaksi transaksi;
   final DateTime sekarang;
   final VoidCallback onTap;
 
-  /// Kalau diisi, tampil tombol hijau "Kabari" (misal untuk cucian siap diambil).
-  final VoidCallback? onKabari;
+  /// true: lencana kanan atas menunjukkan sudah/belum dikabari (untuk "Siap diambil").
+  final bool tampilKabar;
+
+  /// false: status bayar disembunyikan (daftar "Sedang dicuci" di Beranda).
+  final bool tampilBayar;
 
   @override
   Widget build(BuildContext context) {
     final t = transaksi;
-    final lewat = t.lewatTarget(sekarang);
-    String keterangan;
-    Color warnaKet = Warna.redup;
-    if (t.status == StatusCucian.dicuci) {
-      final sisa = t.targetSelesaiAt.difference(sekarang);
-      keterangan = lewat ? 'lewat ${lamaWaktu(sisa)}' : 'sisa ${lamaWaktu(sisa)}';
-      warnaKet = lewat ? Warna.oranye : Warna.navy;
-    } else {
-      keterangan = hariSama(t.masukAt, sekarang) ? 'Hari ini' : tanggalPendek(t.masukAt);
-    }
+    final waktu = keteranganWaktu(t, sekarang);
+    final lencana = tampilKabar && (t.noWa ?? '').trim().isNotEmpty ? Lencana.kabar(t) : Lencana.status(t, sekarang);
 
-    final adaWa = (t.noWa ?? '').trim().isNotEmpty;
-    final String statusWa;
-    final Color warnaStatusWa;
-    final Color latarStatusWa;
-    if (!adaWa) {
-      statusWa = '';
-      warnaStatusWa = Warna.redup;
-      latarStatusWa = Colors.transparent;
-    } else if (t.waSelesaiAt != null) {
-      statusWa = 'sudah dikabari';
-      warnaStatusWa = Warna.hijau;
-      latarStatusWa = Warna.hijauMuda;
-    } else if (t.waKonfirmasiAt != null) {
-      statusWa = 'terkonfirmasi';
-      warnaStatusWa = Warna.abuTinta;
-      latarStatusWa = Warna.abuMuda;
-    } else {
-      statusWa = 'belum dikabari';
-      warnaStatusWa = Warna.oranye;
-      latarStatusWa = const Color(0xFFFFF4EA);
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Warna.garisTipis, offset: Offset(0, 1))],
+        side: const BorderSide(color: Warna.garisTipis),
       ),
-      child: Stack(
-        children: [
-          Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      width: 80,
-                      color: Warna.nota,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFD6EFFC),
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                            child: const Icon(Icons.local_laundry_service_outlined, size: 18, color: Warna.navy),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text('Nota', style: TextStyle(fontSize: 10, color: Warna.notaTinta)),
-                          Text(t.nota, style: const TextStyle(fontSize: 21, height: 1.1, fontWeight: FontWeight.w800)),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(t.namaPelanggan,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(rupiah(t.total),
-                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Warna.navy)),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text('${t.namaLayanan}, ${jumlahText(t.jumlah, t.satuan)}, ${t.namaDurasi}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13, color: Warna.redup)),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(Icons.chat_outlined, size: 14, color: adaWa ? Warna.hijau : Warna.redup),
-                                const SizedBox(width: 5),
-                                Text(adaWa ? t.noWa! : 'WA belum diisi',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: adaWa ? Warna.hijau : Warna.redup,
-                                    )),
-                                const SizedBox(width: 6),
-                                if (statusWa.isNotEmpty)
-                                  Flexible(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                      decoration: BoxDecoration(
-                                        color: latarStatusWa,
-                                        borderRadius: BorderRadius.circular(5),
-                                      ),
-                                      child: Text(statusWa,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                              fontSize: 11, fontWeight: FontWeight.w600, color: warnaStatusWa)),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Lencana.status(t, sekarang),
-                                const SizedBox(width: 6),
-                                Lencana.bayar(t),
-                                const Spacer(),
-                                if (onKabari == null)
-                                  Flexible(
-                                    child: Text(keterangan,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: warnaKet,
-                                          fontWeight: t.status == StatusCucian.dicuci ? FontWeight.w600 : FontWeight.w400,
-                                        )),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (onKabari != null)
-            Positioned(
-              right: 14,
-              bottom: 11,
-              child: SizedBox(
-                height: 26,
-                child: FilledButton.icon(
-                  onPressed: onKabari,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Warna.hijau,
-                    minimumSize: const Size(0, 26),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: const StadiumBorder(),
-                    textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(t.namaPelanggan,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   ),
-                  icon: const Icon(Icons.chat_outlined, size: 14),
-                  label: const Text('Kabari'),
-                ),
+                  const SizedBox(width: 8),
+                  lencana,
+                ],
               ),
-            ),
-        ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('#${t.nota} · ${t.namaLayanan} · ${jumlahText(t.jumlah, t.satuan)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, color: Warna.redup)),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(rupiah(t.total), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: MetaWaktu(waktu.teks, mendesak: waktu.mendesak)),
+                  if (tampilBayar) ...[
+                    const SizedBox(width: 8),
+                    TeksBayar(lunas: t.lunas),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
+}
+
+/// Ikon jam + teks waktu. Oranye tebal kalau mendesak.
+class MetaWaktu extends StatelessWidget {
+  const MetaWaktu(this.teks, {super.key, this.mendesak = false, this.ukuran = 13});
+
+  final String teks;
+  final bool mendesak;
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = mendesak ? Warna.peringatan : Warna.redup;
+    return Row(
+      children: [
+        Icon(Icons.schedule_rounded, size: ukuran + 2, color: warna),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(teks,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: ukuran,
+                color: warna,
+                fontWeight: mendesak ? FontWeight.w700 : FontWeight.w500,
+              )),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Lunas" (hijau) atau "Belum bayar" (merah).
+class TeksBayar extends StatelessWidget {
+  const TeksBayar({super.key, required this.lunas, this.ukuran = 13});
+
+  final bool lunas;
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        lunas ? 'Lunas' : 'Belum bayar',
+        style: TextStyle(fontSize: ukuran, fontWeight: FontWeight.w700, color: lunas ? Warna.hijau : Warna.merah),
+      );
 }

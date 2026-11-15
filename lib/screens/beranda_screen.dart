@@ -7,22 +7,25 @@ import '../data/laundry_repository.dart';
 import '../models/models.dart';
 import '../theme.dart';
 import '../utils/format.dart';
-import '../utils/whatsapp.dart';
 import '../widgets/nota_tile.dart';
 import 'detail_screen.dart';
 
+/// Beranda: ringkasan hari ini, tombol nota baru, cucian yang sedang dicuci,
+/// dan cucian yang siap diambil.
 class BerandaScreen extends StatefulWidget {
   const BerandaScreen({
     super.key,
-    required this.onTransaksiBaru,
-    required this.onLihatSemua,
+    required this.onNotaBaru,
+    required this.onLihatDaftar,
     required this.staf,
     this.onKelolaStaf,
     this.onKelolaLayanan,
   });
 
-  final Future<void> Function() onTransaksiBaru;
-  final VoidCallback onLihatSemua;
+  final Future<void> Function() onNotaBaru;
+
+  /// Pindah ke Daftar nota dengan saringan tertentu ('semua', 'dicuci', 'selesai', ...).
+  final void Function(String filter) onLihatDaftar;
   final Staf staf;
 
   /// Hanya diisi untuk pemilik.
@@ -38,20 +41,28 @@ class BerandaScreen extends StatefulWidget {
 class _BerandaScreenState extends State<BerandaScreen> {
   final _repo = LaundryRepository();
   RealtimeChannel? _channel;
+  Timer? _detak;
   Ringkasan? _ringkasan;
+  List<Transaksi> _dicuci = [];
   List<Transaksi> _siap = [];
   String? _galat;
   bool _memuat = true;
+  DateTime? _terakhirSinkron;
 
   @override
   void initState() {
     super.initState();
     _muat();
     _channel = _repo.pantauTransaksi(_muat);
+    // perbarui teks "harus selesai ... lagi" setiap menit
+    _detak = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _detak?.cancel();
     if (_channel != null) unawaited(_repo.berhentiPantau(_channel!));
     super.dispose();
   }
@@ -60,19 +71,24 @@ class _BerandaScreenState extends State<BerandaScreen> {
     try {
       final hasil = await Future.wait([
         _repo.ringkasanHariIni(),
-        _repo.daftarTransaksi(filter: 'selesai', batas: 20),
+        _repo.daftarTransaksi(filter: 'dicuci', batas: 50),
+        _repo.daftarTransaksi(filter: 'selesai', batas: 50),
       ]);
       if (!mounted) return;
+      final dicuci = List<Transaksi>.of(hasil[1] as List<Transaksi>)
+        ..sort((a, b) => a.targetSelesaiAt.compareTo(b.targetSelesaiAt));
       setState(() {
         _ringkasan = hasil[0] as Ringkasan;
-        _siap = hasil[1] as List<Transaksi>;
+        _dicuci = dicuci;
+        _siap = hasil[2] as List<Transaksi>;
         _galat = null;
         _memuat = false;
+        _terakhirSinkron = DateTime.now();
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _galat = 'Gagal memuat data. Tarik ke bawah untuk mencoba lagi.';
+        _galat = 'Gagal memuat data. Periksa internet, lalu tarik layar ke bawah untuk mencoba lagi.';
         _memuat = false;
       });
     }
@@ -110,22 +126,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
     }
   }
 
-  /// Buka WhatsApp pelanggan dengan pesan "cucian sudah selesai", lalu catat waktunya.
-  Future<void> _kabari(Transaksi t) async {
-    final nomor = nomorWa(t.noWa);
-    if (nomor == null) return;
-    final messenger = ScaffoldMessenger.of(context);
-    final terbuka = await bukaWhatsApp(nomor, pesanSelesai(t));
-    if (!terbuka) {
-      messenger.showSnackBar(const SnackBar(content: Text('WhatsApp tidak bisa dibuka di perangkat ini.')));
-      return;
-    }
-    try {
-      await _repo.catatWhatsApp(t.id, 'selesai');
-    } catch (_) {}
-    _muat();
-  }
-
   Future<void> _bukaDetail(Transaksi t) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailScreen(id: t.id)));
     _muat();
@@ -139,222 +139,339 @@ class _BerandaScreenState extends State<BerandaScreen> {
       child: RefreshIndicator(
         onRefresh: _muat,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           children: [
+            _Kepala(
+              staf: widget.staf,
+              sekarang: sekarang,
+              onKelolaStaf: widget.onKelolaStaf,
+              onKelolaLayanan: widget.onKelolaLayanan,
+              onGantiSandi: _gantiSandi,
+            ),
+            const SizedBox(height: 24),
             Row(
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: Warna.garisTipis, offset: Offset(0, 1))],
-                  ),
-                  child: ClipOval(child: Image.asset('assets/logo.png', semanticLabel: 'Logo Laundry Isih Express')),
-                ),
-                const SizedBox(width: 12),
+                const Expanded(child: _JudulBagian('Hari ini')),
+                _StatusSinkron(memuat: _memuat, galat: _galat != null, terakhir: _terakhirSinkron),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (_galat != null) ...[
+              _Info(_galat!, galat: true),
+              const SizedBox(height: 10),
+            ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _Petak(angka: r == null ? '–' : '${r.notaMasuk}', label: 'Nota masuk')),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tanggalPanjang(sekarang), style: const TextStyle(fontSize: 13, color: Warna.redup)),
-                      const Text('Isih Express', style: TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w800)),
-                    ],
+                  child: _Petak(
+                    angka: r == null ? '–' : '${r.siapDiambil}',
+                    label: 'Siap diambil',
+                    sorot: true,
+                    onTap: () => widget.onLihatDaftar('selesai'),
                   ),
                 ),
-                PopupMenuButton<String>(
-                  tooltip: 'Akun',
-                  onSelected: (pilihan) {
-                    if (pilihan == 'staf') {
-                      widget.onKelolaStaf?.call();
-                    } else if (pilihan == 'layanan') {
-                      widget.onKelolaLayanan?.call();
-                    } else if (pilihan == 'sandi') {
-                      _gantiSandi();
-                    } else {
-                      Supabase.instance.client.auth.signOut();
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      enabled: false,
-                      child: Text('${widget.staf.nama} (${widget.staf.pemilik ? 'pemilik' : 'kasir'})'),
-                    ),
-                    if (widget.onKelolaStaf != null)
-                      const PopupMenuItem(value: 'staf', child: Text('Kelola staf')),
-                    if (widget.onKelolaLayanan != null)
-                      const PopupMenuItem(value: 'layanan', child: Text('Kelola layanan & harga')),
-                    const PopupMenuItem(value: 'sandi', child: Text('Ganti kata sandi')),
-                    const PopupMenuItem(value: 'keluar', child: Text('Keluar')),
-                  ],
-                  child: CircleAvatar(
-                    radius: 22,
-                    backgroundColor: Warna.navy,
-                    child: Text(inisial(widget.staf.nama),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                  ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _Petak(angka: r == null ? '–' : rupiah(r.uangMasuk), label: 'Uang masuk (lunas)', kecil: true),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(color: Warna.navy, borderRadius: BorderRadius.circular(18)),
-              child: Stack(
-                children: [
-                  // hiasan gelembung sabun
-                  const Positioned(right: -26, top: -30, child: _Gelembung(ukuran: 110, isi: Color(0xFF2A3890))),
-                  const Positioned(right: 54, top: 14, child: _Gelembung(ukuran: 18, garis: Color(0xFF3A4794))),
-                  const Positioned(right: 30, top: 46, child: _Gelembung(ukuran: 9, isi: Warna.nota)),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Ringkasan hari ini', style: TextStyle(fontSize: 14, color: Color(0xFFC9D0F2))),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            _Angka(ikon: Icons.receipt_long_outlined, nilai: r == null ? '-' : '${r.notaMasuk}', label: 'nota masuk'),
-                            _Angka(ikon: Icons.checkroom_outlined, nilai: r == null ? '-' : '${r.siapDiambil}', label: 'siap diambil'),
-                            _Angka(
-                              ikon: Icons.account_balance_wallet_outlined,
-                              nilai: r == null ? '-' : rupiah(r.uangMasuk),
-                              label: 'uang masuk',
-                              kecil: true,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: () async {
-                await widget.onTransaksiBaru();
+                await widget.onNotaBaru();
                 _muat();
               },
-              style: FilledButton.styleFrom(backgroundColor: Warna.nota, foregroundColor: Warna.tinta),
-              icon: const Icon(Icons.add),
-              label: const Text('Transaksi baru'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 22),
+              label: const Text('Buat nota baru'),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Row(
               children: [
-                const Text('Siap diambil', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(width: 8),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 22),
-                  height: 22,
-                  padding: const EdgeInsets.symmetric(horizontal: 7),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: Warna.tealMuda, borderRadius: BorderRadius.circular(11)),
-                  child: Text('${_siap.length}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Warna.tealTinta)),
-                ),
-                const Spacer(),
-                TextButton(onPressed: widget.onLihatSemua, child: const Text('Lihat semua')),
+                const Expanded(child: _JudulBagian('Sedang dicuci')),
+                TextButton(onPressed: () => widget.onLihatDaftar('dicuci'), child: const Text('Lihat semua')),
               ],
             ),
             const SizedBox(height: 4),
-            if (_memuat)
-              const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
-            else if (_galat != null)
-              _Info(_galat!)
-            else if (_siap.isEmpty)
-              const _Info('Belum ada cucian yang siap diambil. Tandai nota sebagai selesai dari halaman detail.')
-            else
-              for (final t in _siap)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: NotaTile(
-                    transaksi: t,
-                    sekarang: sekarang,
-                    onTap: () => _bukaDetail(t),
-                    onKabari: nomorWa(t.noWa) != null && t.waSelesaiAt == null ? () => _kabari(t) : null,
+            ..._daftar(
+              _dicuci.take(3).toList(),
+              sekarang,
+              kosong: 'Tidak ada cucian yang sedang dicuci.',
+              tampilBayar: false,
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Expanded(child: _JudulBagian('Siap diambil')),
+                if (_siap.length > 3)
+                  TextButton(
+                    onPressed: () => widget.onLihatDaftar('selesai'),
+                    child: Text('Lihat semua (${_siap.length})'),
                   ),
-                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            ..._daftar(
+              _siap.take(3).toList(),
+              sekarang,
+              kosong: 'Belum ada cucian yang menunggu diambil.',
+              tampilKabar: true,
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _daftar(
+    List<Transaksi> data,
+    DateTime sekarang, {
+    required String kosong,
+    bool tampilKabar = false,
+    bool tampilBayar = true,
+  }) {
+    if (_memuat) {
+      return const [Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))];
+    }
+    if (data.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(kosong, style: const TextStyle(fontSize: 14, color: Warna.redup)),
+        ),
+      ];
+    }
+    return [
+      for (final t in data)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: NotaTile(
+            transaksi: t,
+            sekarang: sekarang,
+            onTap: () => _bukaDetail(t),
+            tampilKabar: tampilKabar,
+            tampilBayar: tampilBayar,
+          ),
+        ),
+    ];
+  }
+}
+
+/// Logo, tanggal, nama toko, dan menu akun.
+class _Kepala extends StatelessWidget {
+  const _Kepala({
+    required this.staf,
+    required this.sekarang,
+    required this.onGantiSandi,
+    this.onKelolaStaf,
+    this.onKelolaLayanan,
+  });
+
+  final Staf staf;
+  final DateTime sekarang;
+  final VoidCallback onGantiSandi;
+  final VoidCallback? onKelolaStaf;
+  final VoidCallback? onKelolaLayanan;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Warna.garisTipis),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Image.asset('assets/logo-mark.png', fit: BoxFit.cover, semanticLabel: 'Logo Laundry App'),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tanggalPanjang(sekarang),
+                  style: const TextStyle(fontSize: 13, color: Warna.redup, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              const Text('Laundry Isih Express',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'Menu akun',
+          onSelected: (pilihan) {
+            if (pilihan == 'staf') {
+              onKelolaStaf?.call();
+            } else if (pilihan == 'layanan') {
+              onKelolaLayanan?.call();
+            } else if (pilihan == 'sandi') {
+              onGantiSandi();
+            } else {
+              Supabase.instance.client.auth.signOut();
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              enabled: false,
+              child: Text('${staf.nama} (${staf.pemilik ? 'pemilik' : 'kasir'})'),
+            ),
+            if (onKelolaStaf != null) const PopupMenuItem(value: 'staf', child: Text('Kelola staf')),
+            if (onKelolaLayanan != null) const PopupMenuItem(value: 'layanan', child: Text('Kelola layanan & harga')),
+            const PopupMenuItem(value: 'sandi', child: Text('Ganti kata sandi')),
+            const PopupMenuItem(value: 'keluar', child: Text('Keluar')),
+          ],
+          child: CircleAvatar(
+            radius: 22,
+            backgroundColor: Warna.biruMuda,
+            child: Text(inisial(staf.nama),
+                style: const TextStyle(color: Warna.biruTinta, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _JudulBagian extends StatelessWidget {
+  const _JudulBagian(this.teks);
+
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        child: Text(teks, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+      );
+}
+
+/// "Tersinkron 11.25" / "Memuat…" / "Gagal memuat": status data selalu terlihat.
+class _StatusSinkron extends StatelessWidget {
+  const _StatusSinkron({required this.memuat, required this.galat, required this.terakhir});
+
+  final bool memuat;
+  final bool galat;
+  final DateTime? terakhir;
+
+  @override
+  Widget build(BuildContext context) {
+    final String teks;
+    final Color latar;
+    final Color warna;
+    final IconData ikon;
+    if (galat) {
+      teks = 'Gagal memuat';
+      latar = const Color(0xFFFDE7E5);
+      warna = Warna.merah;
+      ikon = Icons.cloud_off_rounded;
+    } else if (memuat || terakhir == null) {
+      teks = 'Memuat…';
+      latar = Warna.abuMuda;
+      warna = Warna.abuTinta;
+      ikon = Icons.sync_rounded;
+    } else {
+      teks = 'Tersinkron ${waktuRelatif(terakhir!, terakhir!).split(', ').last}';
+      latar = Warna.hijauMuda;
+      warna = Warna.hijau;
+      ikon = Icons.check_rounded;
+    }
+    return Lencana(teks, latar: latar, warna: warna, ikon: ikon);
+  }
+}
+
+/// Petak angka ringkasan. [sorot] = petak oranye yang bisa diketuk.
+class _Petak extends StatelessWidget {
+  const _Petak({required this.angka, required this.label, this.sorot = false, this.kecil = false, this.onTap});
+
+  final String angka;
+  final String label;
+  final bool sorot;
+  final bool kecil;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = sorot ? Warna.oranye : Warna.tinta;
+    return Material(
+      color: sorot ? Warna.oranyeLatar : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: sorot ? Warna.oranyeTepi : Warna.garisTipis, width: sorot ? 1.5 : 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 96),
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(top: kecil ? 4 : 0),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(angka,
+                      style: TextStyle(
+                        fontSize: kecil ? 18 : 24,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        color: warna,
+                      )),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.3,
+                          fontWeight: FontWeight.w600,
+                          color: sorot ? Warna.oranye : Warna.redup,
+                        )),
+                  ),
+                  if (onTap != null) Icon(Icons.chevron_right_rounded, size: 16, color: warna),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Angka extends StatelessWidget {
-  const _Angka({required this.ikon, required this.nilai, required this.label, this.kecil = false});
-
-  final IconData ikon;
-  final String nilai;
-  final String label;
-  final bool kecil;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: const Color(0xFF2A3890), borderRadius: BorderRadius.circular(9)),
-            child: Icon(ikon, size: 17, color: Warna.nota),
-          ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(nilai,
-                style: TextStyle(fontSize: kecil ? 19 : 24, height: 1.1, fontWeight: FontWeight.w800, color: Colors.white)),
-          ),
-          const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFFC9D0F2))),
-        ],
-      ),
-    );
-  }
-}
-
-/// Lingkaran hiasan (gelembung sabun) di kartu ringkasan.
-class _Gelembung extends StatelessWidget {
-  const _Gelembung({required this.ukuran, this.isi, this.garis});
-
-  final double ukuran;
-  final Color? isi;
-  final Color? garis;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: ukuran,
-      height: ukuran,
-      decoration: BoxDecoration(
-        color: isi,
-        shape: BoxShape.circle,
-        border: garis == null ? null : Border.all(color: garis!, width: 2),
-      ),
-    );
-  }
-}
-
 class _Info extends StatelessWidget {
-  const _Info(this.teks);
+  const _Info(this.teks, {this.galat = false});
 
   final String teks;
+  final bool galat;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
+        color: galat ? const Color(0xFFFDF1F0) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Warna.garis),
+        border: Border.all(color: galat ? const Color(0xFFF1B8B2) : Warna.garisTipis),
       ),
-      child: Text(teks, style: const TextStyle(fontSize: 14, color: Warna.redup)),
+      child: Text(teks, style: TextStyle(fontSize: 14, color: galat ? Warna.merah : Warna.redup)),
     );
   }
 }

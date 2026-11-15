@@ -4,7 +4,7 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.4.0 <4.0.0'
+  sdk: '>=3.5.0 <4.0.0'
 
 dependencies:
   flutter:
@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/logo-mark.png
 
 # Ikon aplikasi. Jalankan sekali: dart run flutter_launcher_icons
 flutter_launcher_icons:
@@ -36,8 +37,8 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: assets/ikon-aplikasi.png
-    background_color: "#1E2A78"
-    theme_color: "#1E2A78"
+    background_color: "#EAF7FD"
+    theme_color: "#0B5CAD"
   windows:
     generate: true
     image_path: assets/ikon-aplikasi.png

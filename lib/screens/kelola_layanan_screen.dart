@@ -7,8 +7,8 @@ import '../theme.dart';
 import '../utils/format.dart';
 
 /// Khusus pemilik: ubah harga, tambah layanan baru, dan sembunyikan layanan.
-/// Empat layanan teratas tampil sebagai kotak utama di formulir; sisanya
-/// muncul di tombol "Layanan lain".
+/// Di formulir nota, layanan aktif tampil berkelompok (Kiloan, Perlengkapan
+/// rumah, Barang khusus) sesuai kelompok yang dipilih di sini.
 class KelolaLayananScreen extends StatefulWidget {
   const KelolaLayananScreen({super.key});
 
@@ -87,7 +87,6 @@ class _KelolaLayananScreenState extends State<KelolaLayananScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final aktif = _layanan.where((x) => x.aktif).toList();
     return Scaffold(
       appBar: AppBar(
         title: const Text('Layanan & harga', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
@@ -108,18 +107,16 @@ class _KelolaLayananScreenState extends State<KelolaLayananScreen> {
                 children: [
                   const _Judul('Layanan'),
                   const Text(
-                    'Empat layanan aktif teratas tampil sebagai kotak utama di formulir. '
-                    'Kotak "+ More" menampilkan semua layanan. Ketuk layanan untuk mengubah harga.',
+                    'Layanan aktif tampil di formulir nota, dikelompokkan menurut jenisnya. '
+                    'Ketuk layanan untuk mengubah harga atau kelompoknya.',
                     style: TextStyle(fontSize: 13, height: 1.5, color: Warna.redup),
                   ),
                   const SizedBox(height: 10),
                   for (final x in _layanan)
                     _Baris(
                       judul: x.nama,
-                      keterangan: '${rupiah(x.harga)} per ${x.satuan}',
-                      label: !x.aktif
-                          ? 'Disembunyikan'
-                          : (aktif.indexOf(x) < 4 ? 'Utama' : 'Di More'),
+                      keterangan: '${rupiah(x.harga)} per ${x.satuan} · ${x.namaKelompok}',
+                      label: x.aktif ? null : 'Disembunyikan',
                       redup: !x.aktif,
                       onTap: () => _ubahLayanan(x),
                     ),
@@ -283,6 +280,7 @@ class _FormLayananState extends State<_FormLayanan> {
   late final _nama = TextEditingController(text: widget.layanan?.nama ?? '');
   late final _harga = TextEditingController(text: widget.layanan == null ? '' : '${widget.layanan!.harga}');
   late String _satuan = widget.layanan?.satuan ?? 'kg';
+  late String _kelompok = widget.layanan?.kelompok ?? 'kiloan';
   late bool _aktif = widget.layanan?.aktif ?? true;
   bool _memuat = false;
   String? _galat;
@@ -315,6 +313,7 @@ class _FormLayananState extends State<_FormLayanan> {
         nama: nama,
         harga: harga,
         satuan: _satuan,
+        kelompok: _kelompok,
         aktif: _aktif,
         urutan: widget.layanan == null ? widget.urutanBaru : null,
       );
@@ -360,6 +359,22 @@ class _FormLayananState extends State<_FormLayanan> {
                 selectedColor: Warna.navy,
                 labelStyle: TextStyle(color: _satuan == s ? Colors.white : Warna.tinta),
                 onSelected: (_) => setState(() => _satuan = s),
+              ),
+          ],
+        ),
+        _label('Kelompok'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final k in Layanan.pilihanKelompok.entries)
+              ChoiceChip(
+                label: Text(k.value),
+                selected: _kelompok == k.key,
+                showCheckmark: false,
+                selectedColor: Warna.navy,
+                labelStyle: TextStyle(color: _kelompok == k.key ? Colors.white : Warna.tinta),
+                onSelected: (_) => setState(() => _kelompok = k.key),
               ),
           ],
         ),

@@ -61,3 +61,36 @@ bool hariSama(DateTime a, DateTime b) {
   final y = b.toLocal();
   return x.year == y.year && x.month == y.month && x.day == y.day;
 }
+
+/// Waktu yang mudah dibaca relatif terhadap hari ini:
+/// "Hari ini, 09.15", "Besok, 09.15", "Kemarin, 16.20", "Sabtu, 11.25", "12 Nov, 11.25".
+/// [kapital] = false menghasilkan "hari ini, 09.15" untuk dipakai di tengah kalimat.
+String waktuRelatif(DateTime waktu, DateTime sekarang, {bool kapital = true}) {
+  final w = waktu.toLocal();
+  final n = sekarang.toLocal();
+  final jam = DateFormat('HH.mm', 'id_ID').format(w);
+  final selisihHari = DateTime(w.year, w.month, w.day).difference(DateTime(n.year, n.month, n.day)).inDays;
+  String hari;
+  if (selisihHari == 0) {
+    hari = kapital ? 'Hari ini' : 'hari ini';
+  } else if (selisihHari == 1) {
+    hari = kapital ? 'Besok' : 'besok';
+  } else if (selisihHari == -1) {
+    hari = kapital ? 'Kemarin' : 'kemarin';
+  } else if (selisihHari.abs() < 7) {
+    hari = DateFormat('EEEE', 'id_ID').format(w);
+  } else {
+    hari = DateFormat('d MMM', 'id_ID').format(w);
+  }
+  return '$hari, $jam';
+}
+
+/// "0812-6600-1234" dari "081266001234" (tampilan nomor WhatsApp).
+String nomorRapi(String? nomor) {
+  final d = (nomor ?? '').replaceAll(RegExp(r'\D'), '');
+  if (d.length < 8) return nomor ?? '';
+  final a = d.substring(0, 4);
+  final b = d.substring(4, 8);
+  final c = d.substring(8);
+  return c.isEmpty ? '$a-$b' : '$a-$b-$c';
+}
