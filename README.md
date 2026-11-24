@@ -1,6 +1,6 @@
 # Laundry Isih Express: aplikasi Flutter + Supabase
 
-Aplikasi kasir laundry untuk mencatat transaksi (tambah, lihat, edit, hapus),
+Aplikasi kasir laundry untuk mencatat transaksi (tambah, lihat, edit, batalkan),
 memantau status cucian dengan timer, dan mengirim nota ke WhatsApp.
 Datanya disimpan di **Supabase** (database PostgreSQL di internet), jadi bisa
 dipakai di beberapa HP sekaligus dan tidak hilang kalau HP rusak.
@@ -9,8 +9,9 @@ dipakai di beberapa HP sekaligus dan tidak hilang kalau HP rusak.
 Laundry/
 ├── assets/                       ← logo & ikon yang dipakai aplikasi
 ├── desain/                       ← gambar desain tiap layar (prototipe) & file logo
+├── docs/                         ← rancangan aplikasi & status database
 ├── supabase/
-│   ├── migrations/0001_skema_laundry.sql   ← tabel, aturan keamanan, data awal
+│   ├── migrations/0001…0007_*.sql          ← tabel, aturan keamanan, fungsi laporan
 │   └── contoh_data.sql                     ← (opsional) 4 transaksi contoh
 ├── lib/
 │   ├── main.dart                 ← titik awal aplikasi + cek login
@@ -50,7 +51,13 @@ Lalu jalankan juga, satu per satu dan berurutan, dengan cara yang sama:
 `0005_catatan_whatsapp.sql` (catatan pesan WhatsApp ke pelanggan),
 `0006_harga_rancangan.sql` (harga sesuai rancangan: Reguler Rp7.000/kg,
 Express 1 hari Rp12.000/kg, Kilat tidak dipakai, plus layanan sprei, bed cover,
-selimut, gorden, karpet, sepatu, tas, boneka, dan jas yang dikelompokkan).
+selimut, gorden, karpet, sepatu, tas, boneka, dan jas yang dikelompokkan),
+`0007_peran_pengeluaran_laporan.sql` (hak akses pemilik/kasir di semua tabel,
+nota dibatalkan bukan dihapus, waktu & metode bayar, nomor WA format 62,
+pengeluaran, riwayat harga, log aktivitas, pengaturan toko & template WA,
+dan fungsi laporan untuk grafik).
+
+Rincian tabel dan fungsi ada di `docs/status-database-supabase.md`.
 
 File SQL ini aman dijalankan ulang; tabel yang sudah ada tidak akan terhapus.
 
@@ -199,12 +206,29 @@ Barang khusus) sesuai kelompok yang dipilih pemilik. Kasir hanya bisa melihat
 harga, tidak bisa mengubahnya. Harga baru hanya berlaku untuk nota baru.
 
 ### Tabel
+- **staf**: akun pemilik & kasir (kasir baru aktif setelah disetujui pemilik)
 - **layanan**: kode, nama, harga per satuan, satuan (kg/pcs/pasang/m2), kelompok
+  (kiloan/rumah/barang)
 - **durasi**: Reguler/Express, jam pengerjaan, biaya tambahan per satuan
-- **pelanggan**: nama, nomor WA (unik)
+- **pelanggan**: nama, nomor WA (unik, dirapikan ke format 62)
 - **transaksi**: nomor nota, pelanggan, layanan, durasi, jumlah, total,
-  status (dicuci/selesai/diambil), lunas, catatan, waktu masuk/target/selesai/diambil
-- **v_transaksi** (view): transaksi + nama & nomor pelanggan, dipakai aplikasi
+  status (dicuci/selesai/diambil), lunas, metode & waktu bayar, catatan,
+  waktu masuk/target/selesai/diambil, dibatalkan + alasan
+- **pengeluaran**, **kategori_pengeluaran**, **pengeluaran_rutin**: uang keluar
+  toko untuk menghitung laba
+- **pengaturan_toko**: nama toko, jam buka, template pesan WA
+- **riwayat_harga**, **log_aktivitas**: catatan otomatis, tidak bisa diubah
+- **v_transaksi**, **v_pengeluaran** (view): dipakai aplikasi
+
+### Hak akses
+| | Pemilik | Kasir |
+|---|---|---|
+| Nota, status, bayar, kirim WA | Ya | Ya |
+| Batalkan nota (wajib alasan) | Ya | Ya, pemilik mendapat peringatan |
+| Ubah harga & layanan | Ya | Tidak |
+| Pengeluaran | Semua | Hanya isiannya sendiri |
+| Laporan keuangan | Ya | Hanya ringkasan hari ini |
+| Kelola staf | Ya | Tidak |
 
 ---
 
@@ -212,7 +236,7 @@ harga, tidak bisa mengubahnya. Harga baru hanya berlaku untuk nota baru.
 - Halaman **Pelanggan** (daftar & riwayat per pelanggan)
 - Halaman **Laporan** untuk pemilik (grafik pie jenis pesanan, grafik batang
   omzet per bulan dibanding bulan lalu, pengeluaran & laba, ekspor Excel)
-- Peran **pemilik vs kasir** (misalnya kasir tidak boleh menghapus nota)
+- Halaman **Pengeluaran** dan **Pengaturan toko** di aplikasi (tabel & fungsinya sudah ada di database)
 - Login dengan akun Google, lewat Google Cloud Console (OAuth) + Supabase Auth
 - Notifikasi ke HP saat cucian lewat target, lewat Firebase Cloud Messaging
 - Cetak struk ke printer bluetooth

@@ -78,7 +78,8 @@ class LaundryRepository {
     String cari = '',
     int batas = 200,
   }) async {
-    var query = _db.from('v_transaksi').select();
+    // nota yang dibatalkan tidak tampil di daftar (tetap tercatat di riwayat aktivitas)
+    var query = _db.from('v_transaksi').select().eq('dibatalkan', false);
 
     switch (filter) {
       case 'dicuci':
@@ -131,6 +132,7 @@ class LaundryRepository {
     required double jumlah,
     required bool lunas,
     String? catatan,
+    String? metodeBayar, // 'tunai' | 'qris' | 'transfer'; kosong = tunai bila lunas
   }) async {
     final hasil = await _db.rpc('simpan_transaksi', params: {
       'p_nama': nama,
@@ -141,11 +143,12 @@ class LaundryRepository {
       'p_lunas': lunas,
       'p_catatan': catatan,
       'p_id': id,
+      if (metodeBayar != null) 'p_metode_bayar': metodeBayar,
     });
     return Transaksi.fromMap(Map<String, dynamic>.from(hasil as Map));
   }
 
-  // ---------- Transaksi: ubah status / lunas / hapus ----------
+  // ---------- Transaksi: ubah status / lunas / batal ----------
 
   /// Waktu selesai & diambil dicatat otomatis oleh database.
   Future<void> ubahStatus(String id, StatusCucian status) async {
@@ -154,8 +157,7 @@ class LaundryRepository {
 
   /// Catat bahwa pesan WhatsApp sudah dikirim. [jenis]: 'konfirmasi' atau 'selesai'.
   Future<void> catatWhatsApp(String id, String jenis) async {
-    final kolom = jenis == 'selesai' ? 'wa_selesai_at' : 'wa_konfirmasi_at';
-    await _db.from('transaksi').update({kolom: DateTime.now().toUtc().toIso8601String()}).eq('id', id);
+    await _db.rpc('tandai_wa', params: {'p_id': id, 'p_jenis': jenis == 'selesai' ? 'selesai' : 'nota'});
   }
 
   Future<void> tandaiLunas(String id) => aturLunas(id, true);
@@ -165,8 +167,10 @@ class LaundryRepository {
     await _db.from('transaksi').update({'lunas': lunas}).eq('id', id);
   }
 
-  Future<void> hapusTransaksi(String id) async {
-    await _db.from('transaksi').delete().eq('id', id);
+  /// Nota tidak bisa dihapus; nota yang salah dibatalkan dengan alasan.
+  /// Nomor nota tidak dipakai ulang dan pembatalan tercatat di riwayat aktivitas.
+  Future<void> batalkanTransaksi(String id, String alasan) async {
+    await _db.rpc('batalkan_transaksi', params: {'p_id': id, 'p_alasan': alasan});
   }
 
   // ---------- Akun & staf ----------
@@ -218,6 +222,7 @@ class LaundryRepository {
     await _db.auth.updateUser(UserAttributes(password: sandiBaru));
   }
 
+  /// Akun yang sudah pernah mencatat pengeluaran tidak bisa dihapus, cukup dinonaktifkan.
   Future<void> hapusStaf(String userId) async {
     await _db.from('staf').delete().eq('user_id', userId);
   }

@@ -78,7 +78,7 @@ class _StafScreenState extends State<StafScreen> {
       await _repo.hapusStaf(s.userId);
       await _muat();
     } catch (_) {
-      _pesan('Gagal menghapus. Coba lagi.');
+      _pesan('Gagal menghapus. Akun yang sudah pernah mencatat pengeluaran cukup dinonaktifkan.');
     }
   }
 

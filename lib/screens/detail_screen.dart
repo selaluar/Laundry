@@ -212,26 +212,24 @@ class _DetailScreenState extends State<DetailScreen> {
     await _bukaLembarWa('konfirmasi');
   }
 
-  // ---------- Ubah & hapus ----------
+  // ---------- Ubah & batalkan ----------
 
-  Future<void> _hapus() async {
+  /// Nota tidak dihapus, tetapi dibatalkan dengan alasan supaya tetap tercatat
+  /// (nomor nota tidak dipakai ulang, pemilik bisa melihat siapa yang membatalkan).
+  Future<void> _batalkan() async {
     final t = _t!;
-    final yakin = await showModalBottomSheet<String>(
+    final alasan = await showDialog<String>(
       context: context,
-      builder: (ctx) => _LembarPilihan(
-        judul: 'Hapus nota #${t.nota}?',
-        isi: 'Nota milik ${t.namaPelanggan} akan hilang dari daftar dan tidak bisa dikembalikan.',
-        pilihan: const [('hapus', 'Hapus nota', _JenisTombol.bahaya)],
-      ),
+      builder: (_) => _DialogBatal(nota: t.nota, namaPelanggan: t.namaPelanggan),
     );
-    if (yakin != 'hapus') return;
+    if (alasan == null) return;
     try {
-      await _repo.hapusTransaksi(t.id);
+      await _repo.batalkanTransaksi(t.id, alasan);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Nota #${t.nota} dihapus.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Nota #${t.nota} dibatalkan.')));
       Navigator.of(context).pop();
     } catch (_) {
-      _pesan('Gagal menghapus. Coba lagi.');
+      _pesan('Gagal membatalkan. Coba lagi.');
     }
   }
 
@@ -255,16 +253,16 @@ class _DetailScreenState extends State<DetailScreen> {
         titleSpacing: 0,
         title: Text(t == null ? 'Nota' : 'Nota #${t.nota}'),
         actions: [
-          if (t != null) ...[
+          if (t != null && !t.dibatalkan) ...[
             IconButton(
               tooltip: 'Ubah nota',
               onPressed: _ubah,
               icon: const Icon(Icons.edit_outlined, color: Warna.biruTinta),
             ),
             IconButton(
-              tooltip: 'Hapus nota',
-              onPressed: _hapus,
-              icon: const Icon(Icons.delete_outline_rounded, color: Warna.merah),
+              tooltip: 'Batalkan nota',
+              onPressed: _batalkan,
+              icon: const Icon(Icons.cancel_outlined, color: Warna.merah),
             ),
             const SizedBox(width: 4),
           ],
@@ -276,7 +274,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text('Nota tidak ditemukan atau sudah dihapus.', textAlign: TextAlign.center),
+                    child: Text('Nota tidak ditemukan.', textAlign: TextAlign.center),
                   ),
                 )
               : RefreshIndicator(
@@ -284,6 +282,10 @@ class _DetailScreenState extends State<DetailScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                     children: [
+                      if (t.dibatalkan) ...[
+                        _BannerBatal(alasan: t.alasanBatal),
+                        const SizedBox(height: 12),
+                      ],
                       _KartuStatus(t: t, sekarang: _sekarang),
                       const SizedBox(height: 12),
                       _KartuKabar(
@@ -804,6 +806,87 @@ class _LembarWa extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Minta alasan pembatalan nota (wajib, minimal 3 huruf).
+class _DialogBatal extends StatefulWidget {
+  const _DialogBatal({required this.nota, required this.namaPelanggan});
+
+  final String nota;
+  final String namaPelanggan;
+
+  @override
+  State<_DialogBatal> createState() => _DialogBatalState();
+}
+
+class _DialogBatalState extends State<_DialogBatal> {
+  final _alasan = TextEditingController();
+
+  @override
+  void dispose() {
+    _alasan.dispose();
+    super.dispose();
+  }
+
+  bool get _sah => _alasan.text.trim().length >= 3;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Batalkan nota #${widget.nota}?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Nota milik ${widget.namaPelanggan} hilang dari daftar, tetapi tetap tercatat '
+            'di riwayat dan tidak bisa diubah lagi.',
+            style: const TextStyle(height: 1.5),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _alasan,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Alasan batal',
+              hintText: 'mis. salah input layanan',
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Kembali')),
+        TextButton(
+          onPressed: _sah ? () => Navigator.pop(context, _alasan.text.trim()) : null,
+          child: Text('Batalkan nota', style: TextStyle(color: _sah ? Warna.merah : null)),
+        ),
+      ],
+    );
+  }
+}
+
+class _BannerBatal extends StatelessWidget {
+  const _BannerBatal({this.alasan});
+
+  final String? alasan;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFDEDEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF0B4AE)),
+      ),
+      child: Text(
+        alasan == null || alasan!.isEmpty ? 'Nota ini dibatalkan.' : 'Nota ini dibatalkan: $alasan',
+        style: const TextStyle(color: Warna.merah, fontWeight: FontWeight.w700),
       ),
     );
   }

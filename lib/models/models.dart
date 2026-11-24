@@ -137,6 +137,9 @@ class Transaksi {
     required this.diambilAt,
     this.waKonfirmasiAt,
     this.waSelesaiAt,
+    this.metodeBayar,
+    this.dibatalkan = false,
+    this.alasanBatal,
   });
 
   final String id;
@@ -166,6 +169,13 @@ class Transaksi {
   /// Kapan kasir mengirim pesan konfirmasi / pesan selesai lewat WhatsApp.
   final DateTime? waKonfirmasiAt;
   final DateTime? waSelesaiAt;
+
+  /// 'tunai', 'qris', atau 'transfer' (kosong kalau belum bayar).
+  final String? metodeBayar;
+
+  /// Nota yang dibatalkan tidak bisa diubah lagi.
+  final bool dibatalkan;
+  final String? alasanBatal;
 
   String get lamaDurasi => durasiJam % 24 == 0 ? '${durasiJam ~/ 24} hari' : '$durasiJam jam';
 
@@ -200,6 +210,9 @@ class Transaksi {
         diambilAt: _tgl(m['diambil_at']),
         waKonfirmasiAt: _tgl(m['wa_konfirmasi_at']),
         waSelesaiAt: _tgl(m['wa_selesai_at']),
+        metodeBayar: m['metode_bayar'] as String?,
+        dibatalkan: (m['dibatalkan'] as bool?) ?? false,
+        alasanBatal: m['alasan_batal'] as String?,
       );
 }
 
