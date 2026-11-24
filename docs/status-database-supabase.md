@@ -76,10 +76,20 @@ Asumsi ini dipakai supaya Tahap 2 bisa berjalan. Semuanya bisa diubah tanpa memb
 
 1. **Laporan kasir:** kasir melihat uang masuk hari ini (untuk mencocokkan laci), tetapi tidak bisa membuka laporan keuangan lain.
 2. **Metode bayar:** dicatat tunai/QRIS/transfer, bawaannya tunai.
-3. **DP:** belum didukung; status bayar tetap Lunas / Belum bayar.
+3. **DP:** diputuskan TIDAK dipakai (24 Nov). Status bayar tetap Lunas / Belum bayar.
 4. **Harga layanan selain cuci setrika:** memakai usulan rancangan; tidak ada biaya minimum atau diskon.
 5. **Pengingat ambil:** 3 hari (diatur di `pengaturan_toko.hari_pengingat`).
 6. **Nama toko:** Laundry Isih Express.
+
+## Keputusan dari evaluasi UI/UX (24 Nov)
+
+Prototipe: https://claude.ai/artifact/UwJviLmGQp2UD416TYQWYB
+
+- Dashboard menampilkan ringkasan uang hari ini (diterima, keluar, belum lunas, laba kotor); grafik bulanan dan jenis pesanan terlaris ada di halaman Riwayat.
+- Pembayaran sebagian (DP) tidak dipakai.
+- Pelanggan diarsipkan, tidak dihapus → perlu kolom `pelanggan.aktif` saat halaman Pelanggan dibangun.
+- Berat bisa sampai 2 angka desimal (mis. 4,85 kg) → kolom `transaksi.jumlah` perlu diubah dari `numeric(6,1)` ke `numeric(7,2)`.
+- Tema gelap dan printer ditunda.
 
 ## Sudah diuji (24 Nov, semua data uji dibatalkan)
 
