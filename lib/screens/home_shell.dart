@@ -138,11 +138,11 @@ class _ItemMenu extends StatelessWidget {
     final Widget penanda = utama
         ? Container(
             width: 56,
-            height: 40,
+            height: 36,
             decoration: BoxDecoration(
               color: Warna.navy,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [BoxShadow(color: Color(0x4D0B5CAD), blurRadius: 12, offset: Offset(0, 4))],
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: const [BoxShadow(color: Color(0x330B5CAD), blurRadius: 6, offset: Offset(0, 2))],
             ),
             child: Icon(ikon, color: Colors.white, size: 24),
           )
@@ -165,14 +165,21 @@ class _ItemMenu extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            height: 60,
+          // tinggi mengikuti isi (tidak dipatok) supaya tidak terpotong
+          // walau ukuran huruf HP diperbesar
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 penanda,
-                const SizedBox(height: 4),
-                Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: warna)),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: warna),
+                ),
               ],
             ),
           ),

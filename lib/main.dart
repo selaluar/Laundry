@@ -41,6 +41,17 @@ class JemurApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: const _AuthGate(),
+      // Di layar lebar (Chrome/laptop/tablet) tampilan dibatasi selebar HP
+      // dan diletakkan di tengah, sesuai desain aplikasi yang dibuat untuk HP.
+      builder: (context, child) => ColoredBox(
+        color: const Color(0xFFE4E9EF),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: ClipRect(child: child),
+          ),
+        ),
+      ),
     );
   }
 }
