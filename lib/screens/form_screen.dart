@@ -235,7 +235,7 @@ class _FormScreenState extends State<FormScreen> {
     }
     final buang = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => _LembarKonfirmasi(
+      builder: (ctx) => const _LembarKonfirmasi(
         judul: 'Buang nota yang belum disimpan?',
         isi: 'Isian yang sudah diketik akan hilang dan tidak bisa dikembalikan.',
         utama: 'Buang isian',

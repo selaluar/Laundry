@@ -11,7 +11,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  supabase_flutter: ^2.8.0
+  supabase_flutter: ^2.18.0
   intl: any  # versinya mengikuti flutter_localizations
   google_fonts: ^6.2.1
   url_launcher: ^6.3.0
