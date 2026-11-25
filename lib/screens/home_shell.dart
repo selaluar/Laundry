@@ -5,16 +5,23 @@ import '../theme.dart';
 import 'beranda_screen.dart';
 import 'detail_screen.dart';
 import 'form_screen.dart';
-import 'kelola_layanan_screen.dart';
+import 'laporan_screen.dart';
+import 'pelanggan_screen.dart';
+import 'pengaturan_screen.dart';
+import 'pengeluaran_screen.dart';
 import 'riwayat_screen.dart';
-import 'staf_screen.dart';
 
-/// Kerangka utama dengan menu bawah: Beranda, Nota baru (tombol tengah), Daftar nota.
+/// Kerangka utama dengan menu bawah (sesuai prototipe Navy Blue):
+///
+/// - Pemilik: Beranda, Pesanan, Transaksi (tombol tengah), Pelanggan, Riwayat
+/// - Kasir  : Beranda, Pesanan, Transaksi (tombol tengah), Pelanggan, Pengeluaran
+///
+/// Kasir tidak punya menu Riwayat karena laporan keuangan hanya untuk pemilik.
 /// Ikon menu selalu disertai teks supaya mudah dikenali.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.staf});
 
-  /// Akun yang sedang login (dipakai untuk menu khusus pemilik).
+  /// Akun yang sedang login.
   final Staf staf;
 
   @override
@@ -22,10 +29,13 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  /// 0 Beranda, 1 Pesanan, 2 Pelanggan, 3 Riwayat (pemilik) / Pengeluaran (kasir)
   int _tab = 0;
 
-  /// Saringan awal Daftar nota, diatur dari Beranda (misal kartu "Siap diambil").
+  /// Saringan awal daftar pesanan, diatur dari Beranda (misal kartu "Siap diambil").
   final _filterDaftar = ValueNotifier<String>('semua');
+
+  bool get _pemilik => widget.staf.pemilik;
 
   @override
   void dispose() {
@@ -33,43 +43,57 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
-  /// Buka formulir nota baru, lalu tampilkan detailnya setelah disimpan
-  /// beserta tawaran mengirim rincian biaya ke WhatsApp pelanggan.
-  Future<void> bukaNotaBaru(BuildContext context) async {
+  /// Buka formulir transaksi baru, lalu tampilkan detailnya setelah disimpan
+  /// beserta tawaran mengirim nota ke WhatsApp pelanggan.
+  Future<void> _bukaTransaksiBaru() async {
     final hasil = await Navigator.of(context).push<Transaksi>(
       MaterialPageRoute(builder: (_) => const FormScreen()),
     );
-    if (hasil != null && context.mounted) {
+    if (hasil != null && mounted) {
       await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => DetailScreen(id: hasil.id, tawarkanKonfirmasi: true)),
       );
     }
   }
 
-  void _keDaftar(String filter) {
+  void _kePesanan(String filter) {
     _filterDaftar.value = filter;
     setState(() => _tab = 1);
+  }
+
+  void _bukaPengaturan() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PengaturanScreen(staf: widget.staf)));
+  }
+
+  void _bukaPengeluaran() {
+    if (!_pemilik) {
+      setState(() => _tab = 3);
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PengeluaranScreen(staf: widget.staf)));
+  }
+
+  void _bukaRiwayat() {
+    if (_pemilik) setState(() => _tab = 3);
   }
 
   @override
   Widget build(BuildContext context) {
     final halaman = [
       BerandaScreen(
-        onNotaBaru: () => bukaNotaBaru(context),
-        onLihatDaftar: _keDaftar,
         staf: widget.staf,
-        onKelolaStaf: widget.staf.pemilik
-            ? () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => StafScreen(saya: widget.staf)),
-                )
-            : null,
-        onKelolaLayanan: widget.staf.pemilik
-            ? () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const KelolaLayananScreen()),
-                )
-            : null,
+        onTransaksiBaru: _bukaTransaksiBaru,
+        onLihatPesanan: _kePesanan,
+        onPengeluaran: _bukaPengeluaran,
+        onRiwayat: _pemilik ? _bukaRiwayat : null,
+        onPengaturan: _bukaPengaturan,
       ),
-      RiwayatScreen(filter: _filterDaftar),
+      RiwayatScreen(filter: _filterDaftar, onPengaturan: _bukaPengaturan),
+      PelangganScreen(onTransaksiBaru: _bukaTransaksiBaru),
+      if (_pemilik)
+        const LaporanScreen()
+      else
+        PengeluaranScreen(staf: widget.staf, dalamMenu: true),
     ];
 
     return Scaffold(
@@ -77,13 +101,14 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: Warna.garisTipis)),
+          border: Border(top: BorderSide(color: Color(0xFFDDE5EF))),
         ),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 _ItemMenu(
                   label: 'Beranda',
@@ -93,16 +118,31 @@ class _HomeShellState extends State<HomeShell> {
                   onTap: () => setState(() => _tab = 0),
                 ),
                 _ItemMenu(
-                  label: 'Nota baru',
-                  ikon: Icons.add_rounded,
-                  utama: true,
-                  onTap: () => bukaNotaBaru(context),
+                  label: 'Pesanan',
+                  ikon: Icons.assignment_outlined,
+                  ikonAktif: Icons.assignment_rounded,
+                  aktif: _tab == 1,
+                  onTap: () => _kePesanan('semua'),
                 ),
                 _ItemMenu(
-                  label: 'Daftar nota',
-                  ikon: Icons.format_list_bulleted_rounded,
-                  aktif: _tab == 1,
-                  onTap: () => _keDaftar('semua'),
+                  label: 'Transaksi',
+                  ikon: Icons.add_rounded,
+                  utama: true,
+                  onTap: _bukaTransaksiBaru,
+                ),
+                _ItemMenu(
+                  label: 'Pelanggan',
+                  ikon: Icons.people_outline_rounded,
+                  ikonAktif: Icons.people_rounded,
+                  aktif: _tab == 2,
+                  onTap: () => setState(() => _tab = 2),
+                ),
+                _ItemMenu(
+                  label: _pemilik ? 'Riwayat' : 'Pengeluaran',
+                  ikon: _pemilik ? Icons.history_rounded : Icons.receipt_long_outlined,
+                  ikonAktif: _pemilik ? Icons.history_rounded : Icons.receipt_long_rounded,
+                  aktif: _tab == 3,
+                  onTap: () => setState(() => _tab = 3),
                 ),
               ],
             ),
@@ -128,27 +168,23 @@ class _ItemMenu extends StatelessWidget {
   final IconData? ikonAktif;
   final bool aktif;
 
-  /// Tombol tengah yang menonjol (Nota baru).
+  /// Tombol tengah (Transaksi): navy pekat, tetap rata di dalam menu.
   final bool utama;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final warna = (aktif || utama) ? Warna.biruTinta : Warna.redup;
+    final warna = (aktif || utama) ? Warna.navy : Warna.redup;
     final Widget penanda = utama
         ? Container(
             width: 56,
-            height: 36,
-            decoration: BoxDecoration(
-              color: Warna.navy,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: const [BoxShadow(color: Color(0x330B5CAD), blurRadius: 6, offset: Offset(0, 2))],
-            ),
-            child: Icon(ikon, color: Colors.white, size: 24),
+            height: 32,
+            decoration: BoxDecoration(color: Warna.navy, borderRadius: BorderRadius.circular(10)),
+            child: Icon(ikon, color: Colors.white, size: 22),
           )
         : AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            width: 56,
+            width: 52,
             height: 32,
             decoration: BoxDecoration(
               color: aktif ? Warna.biruMuda : Colors.transparent,
@@ -165,20 +201,22 @@ class _ItemMenu extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(12),
-          // tinggi mengikuti isi (tidak dipatok) supaya tidak terpotong
-          // walau ukuran huruf HP diperbesar
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 penanda,
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: warna),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: (aktif || utama) ? FontWeight.w700 : FontWeight.w600,
+                    color: warna,
+                  ),
                 ),
               ],
             ),

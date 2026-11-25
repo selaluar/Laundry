@@ -15,9 +15,12 @@ class Lencana extends StatelessWidget {
   final IconData? ikon;
 
   factory Lencana.status(Transaksi t, DateTime sekarang) => switch (t.status) {
-        StatusCucian.dicuci => const Lencana('Sedang dicuci', latar: Warna.biruMuda, warna: Warna.biruTinta),
-        StatusCucian.selesai => const Lencana('Siap diambil', latar: Warna.oranyeMuda, warna: Warna.oranye),
-        StatusCucian.diambil => const Lencana('Sudah diambil', latar: Warna.abuMuda, warna: Warna.abuTinta),
+        StatusCucian.dicuci =>
+          const Lencana('Dicuci', latar: Warna.biruMuda, warna: Warna.biruTinta, ikon: Icons.schedule_rounded),
+        StatusCucian.selesai =>
+          const Lencana('Siap diambil', latar: Warna.hijauMuda, warna: Warna.hijau, ikon: Icons.check_circle_outline),
+        StatusCucian.diambil =>
+          const Lencana('Diambil', latar: Warna.abuMuda, warna: Warna.abuTinta, ikon: Icons.shopping_bag_outlined),
       };
 
   /// "Sudah dikabari" / "Belum dikabari" untuk cucian yang siap diambil.
@@ -97,51 +100,67 @@ class NotaTile extends StatelessWidget {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: Warna.garisTipis),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Column(
+        child: IntrinsicHeight(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(t.namaPelanggan,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  ),
-                  const SizedBox(width: 8),
-                  lencana,
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('#${t.nota} · ${t.namaLayanan} · ${jumlahText(t.jumlah, t.satuan)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, color: Warna.redup)),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(rupiah(t.total), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(child: MetaWaktu(waktu.teks, mendesak: waktu.mendesak)),
-                  if (tampilBayar) ...[
-                    const SizedBox(width: 8),
-                    TeksBayar(lunas: t.lunas),
+              // Nomor nota di kiri, seperti sobekan nota
+              Container(
+                width: 64,
+                color: Warna.biruMuda,
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Nota', style: TextStyle(fontSize: 12, color: Warna.redup)),
+                    Text(t.nota,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Warna.navy)),
                   ],
-                ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(t.namaPelanggan,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(rupiah(t.total), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('${t.namaLayanan} ${t.namaDurasi} · ${jumlahText(t.jumlah, namaSatuan(t.satuan))}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13, color: Warna.redup)),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          lencana,
+                          if (tampilBayar) LencanaBayar(lunas: t.lunas),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      MetaWaktu(waktu.teks, mendesak: waktu.mendesak, ukuran: 12),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -149,6 +168,18 @@ class NotaTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Lunas" atau "Belum bayar" berbentuk pil, selalu dengan ikon dan teks.
+class LencanaBayar extends StatelessWidget {
+  const LencanaBayar({super.key, required this.lunas});
+
+  final bool lunas;
+
+  @override
+  Widget build(BuildContext context) => lunas
+      ? const Lencana('Lunas', latar: Color(0xFFF1F5F9), warna: Color(0xFF334155), ikon: Icons.check_rounded)
+      : const Lencana('Belum bayar', latar: Warna.oranyeMuda, warna: Warna.oranye, ikon: Icons.error_outline_rounded);
 }
 
 /// Ikon jam + teks waktu. Oranye tebal kalau mendesak.
@@ -181,7 +212,7 @@ class MetaWaktu extends StatelessWidget {
   }
 }
 
-/// "Lunas" (hijau) atau "Belum bayar" (merah).
+/// "Lunas" (hijau) atau "Belum bayar" (amber).
 class TeksBayar extends StatelessWidget {
   const TeksBayar({super.key, required this.lunas, this.ukuran = 13});
 
@@ -191,6 +222,6 @@ class TeksBayar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         lunas ? 'Lunas' : 'Belum bayar',
-        style: TextStyle(fontSize: ukuran, fontWeight: FontWeight.w700, color: lunas ? Warna.hijau : Warna.merah),
+        style: TextStyle(fontSize: ukuran, fontWeight: FontWeight.w700, color: lunas ? Warna.hijau : Warna.oranye),
       );
 }

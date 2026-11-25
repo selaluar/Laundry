@@ -128,28 +128,32 @@ class _DetailScreenState extends State<DetailScreen> {
       final pilihan = await showModalBottomSheet<String>(
         context: context,
         builder: (ctx) => _LembarPilihan(
-          judul: 'Cucian ini belum dibayar',
-          isi: 'Total ${rupiah(t.total)}. Terima pembayaran dulu sebelum cucian diserahkan, '
-              'atau catat sebagai bayar nanti.',
+          judul: 'Nota ini belum dibayar (${rupiah(t.total)})',
+          isi: 'Pilih cara bayar kalau pelanggan membayar sekarang, atau serahkan dan catat sebagai bayar nanti.',
           pilihan: const [
-            ('bayar', 'Sudah dibayar, serahkan', _JenisTombol.utama),
+            ('tunai', 'Dibayar tunai, serahkan', _JenisTombol.utama),
+            ('qris', 'Dibayar QRIS, serahkan', _JenisTombol.sekunder),
+            ('transfer', 'Dibayar transfer, serahkan', _JenisTombol.sekunder),
             ('nanti', 'Serahkan, bayar nanti', _JenisTombol.sekunder),
           ],
         ),
       );
-      if (pilihan == 'bayar') await _serahkan(bayarSekarang: true);
-      if (pilihan == 'nanti') await _serahkan(bayarSekarang: false);
+      if (pilihan == null) return;
+      await _serahkan(metode: pilihan == 'nanti' ? null : pilihan);
     }
   }
 
-  Future<void> _serahkan({required bool bayarSekarang}) async {
+  /// [metode] diisi kalau pelanggan membayar saat mengambil.
+  Future<void> _serahkan({String? metode}) async {
     final t = _t!;
+    final bayarSekarang = metode != null;
     final ok = await _jalankan(() async {
-      if (bayarSekarang) await _repo.aturLunas(t.id, true);
+      if (bayarSekarang) await _repo.aturLunas(t.id, true, metode: metode);
       await _repo.ubahStatus(t.id, StatusCucian.diambil);
     });
     if (!ok) return;
-    _pesan('Nota #${t.nota} sudah diserahkan.', urungkan: () async {
+    _pesan(bayarSekarang ? 'Pembayaran dicatat. Nota #${t.nota} sudah diserahkan.' : 'Nota #${t.nota} sudah diserahkan.',
+        urungkan: () async {
       await _repo.ubahStatus(t.id, StatusCucian.selesai);
       if (bayarSekarang) await _repo.aturLunas(t.id, false);
     });
@@ -158,11 +162,29 @@ class _DetailScreenState extends State<DetailScreen> {
   Future<void> _gantiLunas() async {
     final t = _t;
     if (t == null) return;
-    final baru = !t.lunas;
-    final ok = await _jalankan(() => _repo.aturLunas(t.id, baru));
+    if (t.lunas) {
+      final ok = await _jalankan(() => _repo.aturLunas(t.id, false));
+      if (!ok) return;
+      _pesan('Nota #${t.nota} ditandai belum bayar.',
+          urungkan: () => _repo.aturLunas(t.id, true, metode: t.metodeBayar ?? 'tunai'));
+      return;
+    }
+    final metode = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => _LembarPilihan(
+        judul: 'Catat pembayaran ${rupiah(t.total)}',
+        isi: 'Pilih cara pelanggan membayar.',
+        pilihan: const [
+          ('tunai', 'Tunai', _JenisTombol.utama),
+          ('qris', 'QRIS', _JenisTombol.sekunder),
+          ('transfer', 'Transfer', _JenisTombol.sekunder),
+        ],
+      ),
+    );
+    if (metode == null) return;
+    final ok = await _jalankan(() => _repo.aturLunas(t.id, true, metode: metode));
     if (!ok) return;
-    _pesan(baru ? 'Nota #${t.nota} ditandai lunas.' : 'Nota #${t.nota} ditandai belum bayar.',
-        urungkan: () => _repo.aturLunas(t.id, !baru));
+    _pesan('Pembayaran ${rupiah(t.total)} dicatat.', urungkan: () => _repo.aturLunas(t.id, false));
   }
 
   // ---------- WhatsApp ----------
@@ -257,12 +279,12 @@ class _DetailScreenState extends State<DetailScreen> {
             IconButton(
               tooltip: 'Ubah nota',
               onPressed: _ubah,
-              icon: const Icon(Icons.edit_outlined, color: Warna.biruTinta),
+              icon: const Icon(Icons.edit_outlined, color: Colors.white),
             ),
             IconButton(
               tooltip: 'Batalkan nota',
               onPressed: _batalkan,
-              icon: const Icon(Icons.cancel_outlined, color: Warna.merah),
+              icon: const Icon(Icons.cancel_outlined, color: Color(0xFFFCA5A5)),
             ),
             const SizedBox(width: 4),
           ],
@@ -331,7 +353,7 @@ class _DetailScreenState extends State<DetailScreen> {
                               : const Icon(Icons.check_rounded),
                           label: Text(_menyimpan
                               ? 'Menyimpan…'
-                              : (t.status == StatusCucian.dicuci ? 'Tandai selesai dicuci' : 'Serahkan ke pelanggan')),
+                              : (t.status == StatusCucian.dicuci ? 'Tandai siap diambil' : 'Serahkan ke pelanggan')),
                         ),
                 ),
               ),
@@ -407,7 +429,7 @@ class _KartuStatus extends StatelessWidget {
             excludeSemantics: true,
             child: Row(
               children: [
-                for (final (i, nama) in const ['Dicuci', 'Selesai', 'Diambil'].indexed) ...[
+                for (final (i, nama) in const ['Dicuci', 'Siap diambil', 'Diambil'].indexed) ...[
                   if (i > 0) const SizedBox(width: 6),
                   Expanded(
                     child: _Langkah(
@@ -619,8 +641,13 @@ class _KartuRincian extends StatelessWidget {
     final baris = <(String, String)>[
       ('Layanan', t.namaLayanan),
       ('Lama pengerjaan', '${t.namaDurasi} (${t.lamaDurasi})'),
-      (labelJumlah(t.satuan), jumlahText(t.jumlah, t.satuan)),
-      ('Harga', '${rupiah(t.hargaSatuan + t.biayaTambah)}/${t.satuan}'),
+      (labelJumlah(t.satuan), jumlahText(t.jumlah, namaSatuan(t.satuan))),
+      (
+        'Harga',
+        t.biayaTambah > 0
+            ? '(${rupiah(t.hargaSatuan)} + ${rupiah(t.biayaTambah)}) / ${namaSatuan(t.satuan)}'
+            : '${rupiah(t.hargaSatuan)} / ${namaSatuan(t.satuan)}'
+      ),
       ('Masuk', waktuRelatif(t.masukAt, sekarang)),
       ('Target selesai', waktuRelatif(t.targetSelesaiAt, sekarang)),
       if (t.selesaiAt != null) ('Selesai dicuci', waktuRelatif(t.selesaiAt!, sekarang)),
@@ -667,7 +694,11 @@ class _KartuRincian extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    TeksBayar(lunas: t.lunas, ukuran: 14),
+                    Text(
+                      t.lunas ? 'Lunas · ${t.namaMetode ?? 'Tunai'}' : 'Belum bayar',
+                      style: TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w700, color: t.lunas ? Warna.hijau : Warna.oranye),
+                    ),
                     TextButton(
                       onPressed: onGantiLunas,
                       style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 2)),

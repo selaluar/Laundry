@@ -48,7 +48,7 @@ class Layanan {
 
   String get namaKelompok => pilihanKelompok[kelompok] ?? 'Layanan lain';
 
-  /// Berat & luas bisa setengah (0,5); yang lain dihitung per buah.
+  /// Berat & luas boleh desimal (mis. 4,85 kg); yang lain dihitung per buah.
   bool get bolehPecahan => satuan == 'kg' || satuan == 'm2';
 
   factory Layanan.fromMap(Map<String, dynamic> m) => Layanan(
@@ -97,16 +97,36 @@ class Durasi {
 }
 
 class Pelanggan {
-  const Pelanggan({required this.id, required this.nama, this.noWa});
+  const Pelanggan({
+    required this.id,
+    required this.nama,
+    this.noWa,
+    this.aktif = true,
+    this.jumlahNota = 0,
+    this.totalBelanja = 0,
+    this.terakhirAt,
+  });
 
   final String id;
   final String nama;
   final String? noWa;
 
+  /// false = diarsipkan (tidak tampil di daftar & saran nama).
+  final bool aktif;
+
+  /// Diisi kalau dibaca dari view v_pelanggan.
+  final int jumlahNota;
+  final int totalBelanja;
+  final DateTime? terakhirAt;
+
   factory Pelanggan.fromMap(Map<String, dynamic> m) => Pelanggan(
         id: m['id'] as String,
         nama: m['nama'] as String,
         noWa: m['no_wa'] as String?,
+        aktif: (m['aktif'] as bool?) ?? true,
+        jumlahNota: (m['jumlah_nota'] as num?)?.toInt() ?? 0,
+        totalBelanja: (m['total_belanja'] as num?)?.toInt() ?? 0,
+        terakhirAt: m['terakhir_at'] == null ? null : DateTime.parse(m['terakhir_at'] as String).toLocal(),
       );
 }
 
@@ -140,6 +160,8 @@ class Transaksi {
     this.metodeBayar,
     this.dibatalkan = false,
     this.alasanBatal,
+    this.dibayarAt,
+    this.jenisPesanan,
   });
 
   final String id;
@@ -177,6 +199,20 @@ class Transaksi {
   final bool dibatalkan;
   final String? alasanBatal;
 
+  /// Waktu pembayaran (uang masuk dihitung menurut tanggal ini).
+  final DateTime? dibayarAt;
+
+  /// Kelompok untuk grafik: "Cuci setrika Reguler", "Kiloan lain", dst.
+  final String? jenisPesanan;
+
+  /// "Tunai" / "QRIS" / "Transfer", atau null kalau belum bayar.
+  String? get namaMetode => switch (metodeBayar) {
+        'tunai' => 'Tunai',
+        'qris' => 'QRIS',
+        'transfer' => 'Transfer',
+        _ => null,
+      };
+
   String get lamaDurasi => durasiJam % 24 == 0 ? '${durasiJam ~/ 24} hari' : '$durasiJam jam';
 
   bool lewatTarget(DateTime sekarang) =>
@@ -213,20 +249,197 @@ class Transaksi {
         metodeBayar: m['metode_bayar'] as String?,
         dibatalkan: (m['dibatalkan'] as bool?) ?? false,
         alasanBatal: m['alasan_batal'] as String?,
+        dibayarAt: _tgl(m['dibayar_at']),
+        jenisPesanan: m['jenis_pesanan'] as String?,
       );
 }
 
+/// Ringkasan Beranda dari fungsi database ringkasan_hari_ini().
 class Ringkasan {
-  const Ringkasan({required this.notaMasuk, required this.siapDiambil, required this.uangMasuk});
+  const Ringkasan({
+    required this.notaMasuk,
+    required this.siapDiambil,
+    required this.uangMasuk,
+    this.lewatTarget = 0,
+    this.diambilBelumBayar = 0,
+  });
 
   final int notaMasuk;
   final int siapDiambil;
   final int uangMasuk;
+  final int lewatTarget;
+  final int diambilBelumBayar;
 
   factory Ringkasan.fromMap(Map<String, dynamic> m) => Ringkasan(
         notaMasuk: (m['nota_masuk'] as num).toInt(),
         siapDiambil: (m['siap_diambil'] as num).toInt(),
         uangMasuk: (m['uang_masuk'] as num).toInt(),
+        lewatTarget: (m['lewat_target'] as num?)?.toInt() ?? 0,
+        diambilBelumBayar: (m['diambil_belum_bayar'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// Kategori pengeluaran (Bahan cuci, Listrik, ...).
+class KategoriPengeluaran {
+  const KategoriPengeluaran({required this.id, required this.nama, required this.termasukBiaya});
+
+  final int id;
+  final String nama;
+
+  /// false: uang keluar laci tetapi tidak mengurangi laba (ambil pribadi, setor bank).
+  final bool termasukBiaya;
+
+  factory KategoriPengeluaran.fromMap(Map<String, dynamic> m) => KategoriPengeluaran(
+        id: (m['id'] as num).toInt(),
+        nama: m['nama'] as String,
+        termasukBiaya: (m['termasuk_biaya'] as bool?) ?? true,
+      );
+}
+
+/// Satu catatan pengeluaran (dari view v_pengeluaran).
+class Pengeluaran {
+  const Pengeluaran({
+    required this.id,
+    required this.tanggalAt,
+    required this.kategoriId,
+    required this.kategori,
+    required this.termasukBiaya,
+    required this.nominal,
+    this.keterangan,
+    this.diisiOleh,
+    this.diisiTerlambat = false,
+  });
+
+  final String id;
+  final DateTime tanggalAt;
+  final int kategoriId;
+  final String kategori;
+  final bool termasukBiaya;
+  final int nominal;
+  final String? keterangan;
+  final String? diisiOleh;
+  final bool diisiTerlambat;
+
+  factory Pengeluaran.fromMap(Map<String, dynamic> m) => Pengeluaran(
+        id: m['id'] as String,
+        tanggalAt: DateTime.parse(m['tanggal_at'] as String).toLocal(),
+        kategoriId: (m['kategori_id'] as num).toInt(),
+        kategori: m['kategori'] as String,
+        termasukBiaya: (m['termasuk_biaya'] as bool?) ?? true,
+        nominal: (m['nominal'] as num).toInt(),
+        keterangan: m['keterangan'] as String?,
+        diisiOleh: m['diisi_oleh'] as String?,
+        diisiTerlambat: (m['diisi_terlambat'] as bool?) ?? false,
+      );
+}
+
+/// Ringkasan keuangan satu periode (hanya pemilik).
+class Keuangan {
+  const Keuangan({
+    required this.omzet,
+    required this.jumlahNota,
+    required this.uangMasuk,
+    required this.pengeluaran,
+    required this.uangKeluarLain,
+    required this.laba,
+    required this.piutang,
+    required this.notaBelumBayar,
+  });
+
+  final int omzet;
+  final int jumlahNota;
+  final int uangMasuk;
+  final int pengeluaran;
+  final int uangKeluarLain;
+  final int laba;
+  final int piutang;
+  final int notaBelumBayar;
+
+  static const kosong = Keuangan(
+      omzet: 0, jumlahNota: 0, uangMasuk: 0, pengeluaran: 0, uangKeluarLain: 0, laba: 0, piutang: 0, notaBelumBayar: 0);
+
+  static int _i(dynamic v) => (v as num?)?.toInt() ?? 0;
+
+  factory Keuangan.fromMap(Map<String, dynamic> m) => Keuangan(
+        omzet: _i(m['omzet']),
+        jumlahNota: _i(m['jumlah_nota']),
+        uangMasuk: _i(m['uang_masuk']),
+        pengeluaran: _i(m['pengeluaran']),
+        uangKeluarLain: _i(m['uang_keluar_lain']),
+        laba: _i(m['laba']),
+        piutang: _i(m['piutang']),
+        notaBelumBayar: _i(m['nota_belum_bayar']),
+      );
+}
+
+/// Satu batang grafik pendapatan per bulan.
+class BulanOmzet {
+  const BulanOmzet({required this.bulan, required this.omzet, required this.jumlahPesanan, required this.berjalan});
+
+  final DateTime bulan;
+  final int omzet;
+  final int jumlahPesanan;
+
+  /// true untuk bulan yang sedang berjalan (belum lengkap).
+  final bool berjalan;
+
+  factory BulanOmzet.fromMap(Map<String, dynamic> m) => BulanOmzet(
+        bulan: DateTime.parse(m['bulan'] as String),
+        omzet: (m['omzet'] as num).toInt(),
+        jumlahPesanan: (m['jumlah_pesanan'] as num).toInt(),
+        berjalan: (m['berjalan'] as bool?) ?? false,
+      );
+}
+
+/// Satu irisan grafik jenis pesanan.
+class JenisPesanan {
+  const JenisPesanan({
+    required this.jenis,
+    required this.urutan,
+    required this.jumlahNota,
+    required this.omzet,
+    required this.persenNota,
+  });
+
+  final String jenis;
+
+  /// Indeks warna tetap (1–5), supaya warna tiap jenis sama di semua bulan.
+  final int urutan;
+  final int jumlahNota;
+  final int omzet;
+  final double persenNota;
+
+  factory JenisPesanan.fromMap(Map<String, dynamic> m) => JenisPesanan(
+        jenis: m['jenis'] as String,
+        urutan: (m['urutan'] as num).toInt(),
+        jumlahNota: (m['jumlah_nota'] as num).toInt(),
+        omzet: (m['omzet'] as num).toInt(),
+        persenNota: (m['persen_nota'] as num).toDouble(),
+      );
+}
+
+/// Profil toko dan template WhatsApp (satu baris).
+class PengaturanToko {
+  const PengaturanToko({
+    required this.namaToko,
+    this.alamat,
+    this.noWa,
+    required this.jamBuka,
+    required this.templateNota,
+  });
+
+  final String namaToko;
+  final String? alamat;
+  final String? noWa;
+  final String jamBuka;
+  final String templateNota;
+
+  factory PengaturanToko.fromMap(Map<String, dynamic> m) => PengaturanToko(
+        namaToko: (m['nama_toko'] as String?) ?? 'Laundry Isih Express',
+        alamat: m['alamat'] as String?,
+        noWa: m['no_wa'] as String?,
+        jamBuka: (m['jam_buka'] as String?) ?? '08.00–20.00',
+        templateNota: (m['template_nota'] as String?) ?? '',
       );
 }
 

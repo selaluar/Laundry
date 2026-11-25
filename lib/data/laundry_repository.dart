@@ -65,9 +65,52 @@ class LaundryRepository {
     }
   }
 
+  /// Pelanggan aktif untuk saran nama di formulir nota.
   Future<List<Pelanggan>> daftarPelanggan() async {
-    final rows = await _db.from('pelanggan').select('id, nama, no_wa').order('nama');
+    final rows = await _db.from('pelanggan').select('id, nama, no_wa, aktif').eq('aktif', true).order('nama');
     return rows.map(Pelanggan.fromMap).toList();
+  }
+
+  /// Pelanggan beserta jumlah nota & total belanja (halaman Pelanggan).
+  Future<List<Pelanggan>> daftarPelangganLengkap({bool arsip = false, String cari = ''}) async {
+    var q = _db.from('v_pelanggan').select().eq('aktif', !arsip);
+    final kata = cari.replaceAll(RegExp(r'[,()*%\\]'), ' ').trim();
+    if (kata.isNotEmpty) {
+      final angka = kata.replaceAll(RegExp(r'\D'), '');
+      q = q.or([
+        'nama.ilike.*$kata*',
+        if (angka.isNotEmpty) 'no_wa_angka.ilike.*$angka*',
+      ].join(','));
+    }
+    final rows = await q.order('terakhir_at', ascending: false, nullsFirst: false).order('nama').limit(500);
+    return rows.map(Pelanggan.fromMap).toList();
+  }
+
+  /// Tambah pelanggan baru (id null) atau ubah nama & nomor WA.
+  Future<void> simpanPelanggan({String? id, required String nama, String? noWa}) async {
+    final data = <String, dynamic>{'nama': nama.trim(), 'no_wa': (noWa ?? '').trim().isEmpty ? null : noWa!.trim()};
+    if (id == null) {
+      await _db.from('pelanggan').insert(data);
+    } else {
+      await _db.from('pelanggan').update(data).eq('id', id);
+    }
+  }
+
+  /// Arsipkan (aktif = false) atau pulihkan pelanggan. Nota lama tetap ada.
+  Future<void> aturAktifPelanggan(String id, bool aktif) async {
+    await _db.from('pelanggan').update({'aktif': aktif}).eq('id', id);
+  }
+
+  /// Nota milik satu pelanggan, terbaru dulu.
+  Future<List<Transaksi>> transaksiPelanggan(String pelangganId) async {
+    final rows = await _db
+        .from('v_transaksi')
+        .select()
+        .eq('pelanggan_id', pelangganId)
+        .eq('dibatalkan', false)
+        .order('no_nota', ascending: false)
+        .limit(100);
+    return rows.map(Transaksi.fromMap).toList();
   }
 
   // ---------- Transaksi: baca ----------
@@ -160,12 +203,123 @@ class LaundryRepository {
     await _db.rpc('tandai_wa', params: {'p_id': id, 'p_jenis': jenis == 'selesai' ? 'selesai' : 'nota'});
   }
 
-  Future<void> tandaiLunas(String id) => aturLunas(id, true);
+  Future<void> tandaiLunas(String id, {String metode = 'tunai'}) => aturLunas(id, true, metode: metode);
 
   /// Ubah status bayar (dipakai juga untuk tombol "Urungkan").
-  Future<void> aturLunas(String id, bool lunas) async {
-    await _db.from('transaksi').update({'lunas': lunas}).eq('id', id);
+  /// [metode]: 'tunai' | 'qris' | 'transfer' (dipakai saat lunas).
+  Future<void> aturLunas(String id, bool lunas, {String? metode}) async {
+    final data = <String, dynamic>{'lunas': lunas};
+    if (lunas && metode != null) data['metode_bayar'] = metode;
+    await _db.from('transaksi').update(data).eq('id', id);
   }
+
+  /// Total nota yang belum dibayar (semua tanggal) dan jumlah notanya.
+  Future<({int total, int jumlah})> belumLunas() async {
+    final rows = await _db
+        .from('v_transaksi')
+        .select('total')
+        .eq('lunas', false)
+        .eq('dibatalkan', false)
+        .limit(2000);
+    var total = 0;
+    for (final r in rows) {
+      total += (r['total'] as num).toInt();
+    }
+    return (total: total, jumlah: rows.length);
+  }
+
+  /// Nota yang dibayar pada rentang tanggal (sumber angka pendapatan).
+  Future<List<Transaksi>> pembayaran(DateTime dari, DateTime sampai, {int batas = 50}) async {
+    final rows = await _db
+        .from('v_transaksi')
+        .select()
+        .eq('dibatalkan', false)
+        .gte('dibayar_at', _awalHari(dari).toUtc().toIso8601String())
+        .lt('dibayar_at', _awalHari(sampai).add(const Duration(days: 1)).toUtc().toIso8601String())
+        .order('dibayar_at', ascending: false)
+        .limit(batas);
+    return rows.map(Transaksi.fromMap).toList();
+  }
+
+  // ---------- Pengeluaran ----------
+
+  Future<List<KategoriPengeluaran>> kategoriPengeluaran() async {
+    final rows = await _db.from('kategori_pengeluaran').select().eq('aktif', true).order('urutan').order('id');
+    return rows.map(KategoriPengeluaran.fromMap).toList();
+  }
+
+  /// Pengeluaran pada rentang tanggal. Kasir hanya melihat isiannya sendiri (diatur database).
+  Future<List<Pengeluaran>> daftarPengeluaran(DateTime dari, DateTime sampai, {int batas = 300}) async {
+    final rows = await _db
+        .from('v_pengeluaran')
+        .select()
+        .eq('dibatalkan', false)
+        .gte('tanggal_at', _awalHari(dari).toUtc().toIso8601String())
+        .lt('tanggal_at', _awalHari(sampai).add(const Duration(days: 1)).toUtc().toIso8601String())
+        .order('tanggal_at', ascending: false)
+        .limit(batas);
+    return rows.map(Pengeluaran.fromMap).toList();
+  }
+
+  /// Catat pengeluaran. [tanggal] boleh kemarin (ditandai "diisi terlambat").
+  Future<void> tambahPengeluaran({
+    required int kategoriId,
+    required int nominal,
+    required DateTime tanggal,
+    String? keterangan,
+  }) async {
+    await _db.from('pengeluaran').insert({
+      'kategori_id': kategoriId,
+      'nominal': nominal,
+      'tanggal_at': tanggal.toUtc().toIso8601String(),
+      'keterangan': (keterangan ?? '').trim().isEmpty ? null : keterangan!.trim(),
+    });
+  }
+
+  Future<void> batalkanPengeluaran(String id, String alasan) async {
+    await _db.rpc('batalkan_pengeluaran', params: {'p_id': id, 'p_alasan': alasan});
+  }
+
+  // ---------- Laporan (hanya pemilik) ----------
+
+  static String _tgl(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static DateTime _awalHari(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  Future<Keuangan> ringkasanKeuangan(DateTime dari, DateTime sampai) async {
+    final rows = await _db.rpc('ringkasan_keuangan', params: {'p_dari': _tgl(dari), 'p_sampai': _tgl(sampai)});
+    final list = (rows as List).cast<Map<String, dynamic>>();
+    return list.isEmpty ? Keuangan.kosong : Keuangan.fromMap(list.first);
+  }
+
+  Future<List<BulanOmzet>> omzetBulanan(DateTime dari, DateTime sampai) async {
+    final rows = await _db.rpc('omzet_bulanan', params: {'p_dari': _tgl(dari), 'p_sampai': _tgl(sampai)});
+    return (rows as List).cast<Map<String, dynamic>>().map(BulanOmzet.fromMap).toList();
+  }
+
+  Future<List<JenisPesanan>> pesananPerJenis(DateTime bulan) async {
+    final rows = await _db.rpc('pesanan_per_jenis', params: {'p_bulan': _tgl(bulan)});
+    return (rows as List).cast<Map<String, dynamic>>().map(JenisPesanan.fromMap).toList();
+  }
+
+  // ---------- Pengaturan toko ----------
+
+  Future<PengaturanToko?> pengaturanToko() async {
+    final row = await _db.from('pengaturan_toko').select().eq('id', 1).maybeSingle();
+    return row == null ? null : PengaturanToko.fromMap(row);
+  }
+
+  /// Hanya pemilik yang diizinkan database.
+  Future<void> simpanProfilToko({String? alamat, String? noWa, String? jamBuka}) async {
+    await _db.from('pengaturan_toko').update({
+      'alamat': (alamat ?? '').trim().isEmpty ? null : alamat!.trim(),
+      'no_wa': (noWa ?? '').trim().isEmpty ? null : noWa!.trim(),
+      if ((jamBuka ?? '').trim().isNotEmpty) 'jam_buka': jamBuka!.trim(),
+    }).eq('id', 1);
+  }
+
+  Future<void> keluar() => _db.auth.signOut();
 
   /// Nota tidak bisa dihapus; nota yang salah dibatalkan dengan alasan.
   /// Nomor nota tidak dipakai ulang dan pembatalan tercatat di riwayat aktivitas.

@@ -9,13 +9,16 @@ import '../theme.dart';
 import '../widgets/nota_tile.dart';
 import 'detail_screen.dart';
 
-/// Daftar nota: cari nama / nomor nota / nomor WA, lalu saring menurut status.
-/// Setiap saringan menunjukkan jumlah notanya.
+/// Status pesanan (prototipe C): cari nama / nomor nota / nomor WA, lalu saring
+/// menurut status. Setiap saringan menunjukkan jumlah notanya.
 class RiwayatScreen extends StatefulWidget {
-  const RiwayatScreen({super.key, required this.filter});
+  const RiwayatScreen({super.key, required this.filter, this.onPengaturan});
 
   /// Saringan yang sedang aktif. Bisa diubah dari Beranda.
   final ValueNotifier<String> filter;
+
+  /// Tombol roda gigi di kepala halaman.
+  final VoidCallback? onPengaturan;
 
   @override
   State<RiwayatScreen> createState() => _RiwayatScreenState();
@@ -122,26 +125,45 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
     final tampil = _data.where((t) => _cocok(t, _filter)).toList();
     final kataCari = _cari.text.trim();
 
-    return SafeArea(
-      child: Column(
+    final belumDiambil = _data.where((t) => t.status != StatusCucian.diambil).length;
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          Container(
+            color: Warna.navy,
+            padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 16, 16, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    const Expanded(
-                      child: Text('Daftar nota', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Status pesanan',
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+                          const SizedBox(height: 2),
+                          Text(_memuat ? 'Memuat…' : '$belumDiambil pesanan belum diambil',
+                              style: const TextStyle(fontSize: 13, color: Warna.teksNavy)),
+                        ],
+                      ),
                     ),
-                    Text('${_data.length} nota',
-                        style: const TextStyle(fontSize: 13, color: Warna.redup, fontWeight: FontWeight.w600)),
+                    if (widget.onPengaturan != null)
+                      IconButton(
+                        tooltip: 'Pengaturan',
+                        onPressed: widget.onPengaturan,
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0x1FFFFFFF),
+                          foregroundColor: Colors.white,
+                          fixedSize: const Size(44, 44),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: const Icon(Icons.settings_outlined),
+                      ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 TextField(
                   controller: _cari,
                   onChanged: _saatMengetik,
@@ -177,8 +199,8 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                   button: true,
                   selected: aktif,
                   child: Material(
-                    color: aktif ? Warna.tinta : Colors.white,
-                    shape: StadiumBorder(side: BorderSide(color: aktif ? Warna.tinta : Warna.garis, width: 1.5)),
+                    color: aktif ? Warna.navy : Colors.white,
+                    shape: StadiumBorder(side: BorderSide(color: aktif ? Warna.navy : Warna.garis, width: 1.5)),
                     child: InkWell(
                       customBorder: const StadiumBorder(),
                       onTap: () => widget.filter.value = kode,
@@ -190,7 +212,7 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: aktif ? Colors.white : Warna.tinta,
+                              color: aktif ? Colors.white : Warna.biruTinta,
                             ),
                           ),
                         ),
@@ -229,7 +251,6 @@ class _RiwayatScreenState extends State<RiwayatScreen> {
             ),
           ),
         ],
-      ),
     );
   }
 }

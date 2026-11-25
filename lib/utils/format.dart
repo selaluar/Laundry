@@ -12,9 +12,34 @@ String ribu(num n) {
 }
 
 /// 4.5, "kg" -> "4,5 kg"
-String jumlahText(num q, String satuan) {
-  final s = q == q.roundToDouble() ? q.toInt().toString() : q.toString().replaceAll('.', ',');
-  return '$s $satuan';
+String jumlahText(num q, String satuan) => '${angkaDesimal(q)} $satuan'.trim();
+
+/// 4.85 -> "4,85", 3.5 -> "3,5", 2.0 -> "2" (paling banyak 2 angka di belakang koma).
+String angkaDesimal(num q) {
+  var s = q.toStringAsFixed(2);
+  if (s.contains('.')) {
+    s = s.replaceFirst(RegExp(r'0+$'), '');
+    if (s.endsWith('.')) s = s.substring(0, s.length - 1);
+  }
+  return s.replaceAll('.', ',');
+}
+
+/// Nama satuan untuk tampilan: m2 -> m².
+String namaSatuan(String satuan) => satuan == 'm2' ? 'm²' : satuan;
+
+/// "Juni 2026"
+String namaBulan(DateTime d) => DateFormat('MMMM yyyy', 'id_ID').format(d);
+
+/// "Jun"
+String bulanPendek(DateTime d) => DateFormat('MMM', 'id_ID').format(d);
+
+/// 12215000 -> "12,2jt", 505000 -> "505rb"
+String ringkasRupiah(num n) {
+  if (n.abs() >= 1000000) {
+    final j = (n / 100000).round() / 10;
+    return '${angkaDesimal(j)}jt';
+  }
+  return ribu(n);
 }
 
 /// Label untuk kolom jumlah sesuai satuan: kg -> Berat, m2 -> Luas, lainnya -> Jumlah.

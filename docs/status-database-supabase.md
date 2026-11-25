@@ -1,10 +1,10 @@
 # Status database Supabase — Laundry Isih Express
 
-Diperbarui 24 November 2026 (Tahap 2 rancangan selesai). Project Supabase: `laundry-jemur` (ref `ogartahimgholgaxzozh`, region Singapura).
+Diperbarui 25 November 2026 (migrasi 0008 dan semua layar prototipe baru). Project Supabase: `laundry-jemur` (ref `ogartahimgholgaxzozh`, region Singapura).
 
 ## Urutan migrasi
 
-File di `supabase/migrations/` dijalankan berurutan di SQL Editor. Semuanya aman dijalankan ulang, dan sudah diuji dari database kosong (0001 sampai 0007).
+File di `supabase/migrations/` dijalankan berurutan di SQL Editor. Semuanya aman dijalankan ulang, dan sudah diuji dari database kosong (0001 sampai 0008).
 
 | File | Isi |
 |:--|:--|
@@ -15,8 +15,9 @@ File di `supabase/migrations/` dijalankan berurutan di SQL Editor. Semuanya aman
 | `0005_catatan_whatsapp.sql` | Kolom `wa_konfirmasi_at`, `wa_selesai_at` |
 | `0006_harga_rancangan.sql` | Harga rancangan, kelompok kiloan / rumah / barang |
 | `0007_peran_pengeluaran_laporan.sql` | Semua isi Tahap 2 di bawah |
+| `0008_arsip_pelanggan_berat_desimal.sql` | `pelanggan.aktif` (arsip), `transaksi.jumlah` jadi `numeric(7,2)`, view `v_pelanggan` |
 
-Database live sudah berada di keadaan yang sama dengan hasil 0001–0007. Di riwayat migrasi Supabase, perubahan 24 Nov tercatat dengan nama `tahap2_peran_pengeluaran_laporan`, `rapikan_nomor_wa_62`, dan `selaraskan_dengan_aplikasi`. Isinya sama dengan file 0007.
+Database live sudah berada di keadaan yang sama dengan hasil 0001–0007. Di riwayat migrasi Supabase, perubahan 24 Nov tercatat dengan nama `tahap2_peran_pengeluaran_laporan`, `rapikan_nomor_wa_62`, dan `selaraskan_dengan_aplikasi`. Isinya sama dengan file 0007. Migrasi 25 Nov tercatat sebagai `arsip_pelanggan_berat_desimal` (= file 0008).
 
 ## Peran
 
@@ -31,7 +32,7 @@ Database live sudah berada di keadaan yang sama dengan hasil 0001–0007. Di riw
 |:--|:--|:--|
 | layanan | 12 layanan; `kelompok` (kiloan/rumah/barang), `pisah_durasi` (Cuci setrika = true), `label_satuan` (set, m²) | Semua staf baca; pemilik tambah/ubah |
 | durasi | Reguler 48 jam Rp0, Express 24 jam +Rp5.000 (Kilat dihapus) | Semua staf baca; pemilik tambah/ubah |
-| pelanggan | Nama, no_wa, `no_wa_angka` (format 62…, unik) | Semua staf |
+| pelanggan | Nama, no_wa, `no_wa_angka` (format 62…, unik), `aktif` (false = diarsipkan; aktif lagi otomatis bila datang dengan nomor WA yang sama) | Semua staf |
 | transaksi | + `metode_bayar`, `dibayar_at`, `dibatalkan_at`, `alasan_batal`, `wa_pengingat_at`, `kelompok`, `pisah_durasi`, `diubah_oleh` | Semua staf; tidak bisa dihapus |
 | kategori_pengeluaran | 9 kategori biaya + "Ambil pribadi owner", "Setor ke bank" (bukan biaya) | Staf baca; pemilik ubah |
 | pengeluaran | Tanggal kejadian, kategori, nominal, keterangan, foto, diisi oleh, batal | Pemilik semua; kasir hanya isiannya sendiri |
@@ -59,7 +60,7 @@ Storage: bucket privat `nota-pengeluaran` (maks 500 KB, jpg/png/webp). Path waji
 | `pesanan_per_jenis(p_bulan)` | Grafik pie (5 jenis, `urutan` = warna tetap) |
 | `pesanan_per_layanan(p_bulan, p_jenis)` | Tabel rincian di bawah pie |
 
-Daftar dibaca dari view `v_transaksi` (kolom siap pakai: `nota`, `jenis_pesanan`, `label_satuan`, `lewat_target`, `diisi_terlambat`, `dibatalkan`) dan `v_pengeluaran`.
+Daftar dibaca dari view `v_pelanggan` (jumlah nota, total belanja, nota terakhir), `v_transaksi` (kolom siap pakai: `nota`, `jenis_pesanan`, `label_satuan`, `lewat_target`, `diisi_terlambat`, `dibatalkan`) dan `v_pengeluaran`.
 
 Placeholder template WA: `{nama_toko} {nota} {tanggal_masuk} {nama} {rincian} {total} {status_bayar} {target_selesai} {info_bayar} {jam_buka} {tanggal_selesai}`.
 
@@ -69,6 +70,10 @@ Placeholder template WA: `{nama_toko} {nota} {tanggal_masuk} {nama} {rincian} {t
 - Catatan kirim WA memakai fungsi `tandai_wa`.
 - Model `Transaksi` membaca `metode_bayar`, `dibatalkan`, `alasan_batal`.
 - `simpanTransaksi` menerima `metodeBayar` (opsional).
+
+## Perubahan di aplikasi Flutter (25 Nov)
+
+Semua layar mengikuti prototipe baru: Beranda, Pesanan, Transaksi, Detail, Pelanggan, Riwayat (pemilik), Pengeluaran, Pengaturan. File baru: `pelanggan_screen.dart`, `laporan_screen.dart`, `pengeluaran_screen.dart`, `pengaturan_screen.dart`. Ekspor, foto nota pengeluaran, printer, dan tema gelap belum dibuat.
 
 ## Asumsi sementara untuk hal yang belum diputuskan
 
@@ -87,8 +92,8 @@ Prototipe: https://claude.ai/artifact/UwJviLmGQp2UD416TYQWYB
 
 - Dashboard menampilkan ringkasan uang hari ini (diterima, keluar, belum lunas, laba kotor); grafik bulanan dan jenis pesanan terlaris ada di halaman Riwayat.
 - Pembayaran sebagian (DP) tidak dipakai.
-- Pelanggan diarsipkan, tidak dihapus → perlu kolom `pelanggan.aktif` saat halaman Pelanggan dibangun.
-- Berat bisa sampai 2 angka desimal (mis. 4,85 kg) → kolom `transaksi.jumlah` perlu diubah dari `numeric(6,1)` ke `numeric(7,2)`.
+- Pelanggan diarsipkan, tidak dihapus → kolom `pelanggan.aktif` (0008, sudah).
+- Berat bisa sampai 2 angka desimal (mis. 4,85 kg) → `transaksi.jumlah` jadi `numeric(7,2)` (0008, sudah). Uji: 4,85 kg Cuci setrika Reguler = Rp58.200.
 - Tema gelap dan printer ditunda.
 
 ## Sudah diuji (24 Nov, semua data uji dibatalkan)

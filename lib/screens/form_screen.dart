@@ -11,12 +11,16 @@ import '../utils/format.dart';
 /// Setelah disimpan, layar ditutup dengan hasil berupa [Transaksi].
 ///
 /// Mencegah kesalahan sejak awal: layanan & lama pengerjaan dipilih (tidak
-/// diketik), berat diubah dengan tombol − / +, tombol Simpan baru aktif kalau
-/// isian sudah benar dan alasannya ditulis di bawah tombol.
+/// diketik), berat bisa diketik sampai 2 angka di belakang koma (mis. 4,85 kg)
+/// atau diubah dengan tombol − / +, dan sebelum disimpan kasir melihat
+/// ringkasan transaksi dulu (prototipe B).
 class FormScreen extends StatefulWidget {
-  const FormScreen({super.key, this.transaksi});
+  const FormScreen({super.key, this.transaksi, this.pelangganAwal});
 
   final Transaksi? transaksi;
+
+  /// Isi otomatis nama & nomor WA (dari halaman Pelanggan).
+  final Pelanggan? pelangganAwal;
 
   @override
   State<FormScreen> createState() => _FormScreenState();
@@ -36,7 +40,9 @@ class _FormScreenState extends State<FormScreen> {
   int? _layananId;
   int? _durasiId;
   double _jumlah = 1;
-  bool _lunas = false;
+
+  /// null = bayar nanti; 'tunai' | 'qris' | 'transfer' = lunas dengan cara itu.
+  String? _metode;
   bool _memuat = true;
   bool _menyimpan = false;
 
@@ -59,7 +65,14 @@ class _FormScreenState extends State<FormScreen> {
       _layananId = t.layananId;
       _durasiId = t.durasiId;
       _jumlah = t.jumlah;
-      _lunas = t.lunas;
+      _metode = t.lunas ? (t.metodeBayar ?? 'tunai') : null;
+      _sentuhWa = true;
+    }
+    final p = widget.pelangganAwal;
+    if (t == null && p != null) {
+      _nama.text = p.nama;
+      _wa.text = p.noWa ?? '';
+      _pelangganLama = true;
       _sentuhWa = true;
     }
     _fokusNama.addListener(() => setState(() {}));
@@ -123,7 +136,11 @@ class _FormScreenState extends State<FormScreen> {
 
   int get _total => (_hargaSatuan * _jumlah).round();
 
-  double get _langkah => (_l?.bolehPecahan ?? true) ? 0.5 : 1;
+  bool get _lunas => _metode != null;
+
+  double get _langkah => (_l?.bolehPecahan ?? true) ? 0.1 : 1;
+
+  static double _bulat2(double x) => (x * 100).round() / 100;
 
   String get _satuan => _l?.satuan ?? 'kg';
 
@@ -189,7 +206,7 @@ class _FormScreenState extends State<FormScreen> {
 
   void _ubahJumlah(int arah) {
     setState(() {
-      final baru = ((_jumlah + arah * _langkah) * 10).round() / 10;
+      final baru = _bulat2(_jumlah + arah * _langkah);
       _jumlah = baru.clamp(_langkah, 999.0);
     });
   }
@@ -206,7 +223,7 @@ class _FormScreenState extends State<FormScreen> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-          decoration: InputDecoration(suffixText: _satuan),
+          decoration: InputDecoration(suffixText: namaSatuan(_satuan), hintText: 'mis. 4,85'),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
@@ -216,13 +233,24 @@ class _FormScreenState extends State<FormScreen> {
       ),
     );
     if (hasil == null) return;
-    final angka = double.tryParse(hasil.replaceAll(',', '.'));
+    final teks = hasil.trim().replaceAll(',', '.');
+    final angka = double.tryParse(teks);
+    final pecahan = _l?.bolehPecahan ?? true;
+    final desimal = teks.contains('.') ? teks.split('.').last.length : 0;
     if (angka == null || angka <= 0) {
-      _pesan('Jumlah harus angka lebih dari 0.');
+      _pesan('Isi angka lebih dari 0, misalnya 3,45.');
+      return;
+    }
+    if (pecahan && desimal > 2) {
+      _pesan('Paling banyak 2 angka di belakang koma, misalnya 4,85.');
+      return;
+    }
+    if (!pecahan && desimal > 0) {
+      _pesan('${labelJumlah(_satuan)} harus bilangan bulat, misalnya 2.');
       return;
     }
     setState(() {
-      var j = (_l?.bolehPecahan ?? true) ? (angka * 2).round() / 2 : angka.roundToDouble();
+      var j = pecahan ? _bulat2(angka) : angka.roundToDouble();
       if (j < _langkah) j = _langkah;
       _jumlah = j.clamp(_langkah, 999.0);
     });
@@ -246,6 +274,47 @@ class _FormScreenState extends State<FormScreen> {
     if (buang == true && mounted) Navigator.of(context).pop();
   }
 
+  /// Tampilkan ringkasan dulu; transaksi baru disimpan kalau kasir menekan Simpan.
+  Future<void> _lihatRingkasan() async {
+    if (!_bisaSimpan) return;
+    final l = _l;
+    final d = _d;
+    if (l == null || d == null) return;
+    final mulai = widget.transaksi?.masukAt ?? DateTime.now();
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => _LembarRingkasan(
+        judul: _edit ? 'Ringkasan perubahan' : 'Ringkasan transaksi',
+        baris: [
+          ('Pelanggan', _nama.text.trim()),
+          ('Nomor WhatsApp', _waAngka.isEmpty ? 'Tidak diisi' : nomorRapi(_waAngka)),
+          ('Layanan', '${l.nama} (${d.nama})'),
+          (labelJumlah(_satuan), jumlahText(_jumlah, namaSatuan(_satuan))),
+          (
+            'Harga',
+            d.biayaTambah > 0
+                ? '(${rupiah(l.harga)} + ${rupiah(d.biayaTambah)}) / ${namaSatuan(_satuan)}'
+                : '${rupiah(l.harga)} / ${namaSatuan(_satuan)}'
+          ),
+          ('Pembayaran', _lunas ? 'Lunas · ${_namaMetode(_metode)}' : 'Belum bayar'),
+          ('Estimasi selesai', tanggalJam(mulai.add(Duration(hours: d.jam)))),
+          ('Catatan', _catatan.text.trim().isEmpty ? '-' : _catatan.text.trim()),
+        ],
+        total: rupiah(_total),
+        tombol: _edit ? 'Simpan perubahan' : 'Simpan transaksi',
+      ),
+    );
+    if (ok == true) await _simpan();
+  }
+
+  static String _namaMetode(String? m) => switch (m) {
+        'tunai' => 'Tunai',
+        'qris' => 'QRIS',
+        'transfer' => 'Transfer',
+        _ => 'Bayar nanti',
+      };
+
   Future<void> _simpan() async {
     if (!_bisaSimpan) return;
     setState(() => _menyimpan = true);
@@ -259,6 +328,7 @@ class _FormScreenState extends State<FormScreen> {
         jumlah: _jumlah,
         lunas: _lunas,
         catatan: _catatan.text,
+        metodeBayar: _metode,
       );
       if (mounted) Navigator.of(context).pop(hasil);
     } on PostgrestException catch (e) {
@@ -286,16 +356,14 @@ class _FormScreenState extends State<FormScreen> {
         if (!sudahTutup) _tutup();
       },
       child: Scaffold(
-        backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: Colors.white,
           leading: IconButton(
             tooltip: 'Tutup formulir nota',
             icon: const Icon(Icons.close_rounded),
             onPressed: _tutup,
           ),
           titleSpacing: 0,
-          title: Text(_edit ? 'Ubah nota #${t!.nota}' : 'Nota baru'),
+          title: Text(_edit ? 'Ubah nota #${t!.nota}' : 'Transaksi baru'),
           actions: const [
             Padding(
               padding: EdgeInsets.only(right: 16),
@@ -303,18 +371,14 @@ class _FormScreenState extends State<FormScreen> {
                 child: Text.rich(
                   TextSpan(children: [
                     TextSpan(text: 'Tanda '),
-                    TextSpan(text: '*', style: TextStyle(color: Warna.merah, fontWeight: FontWeight.w700)),
+                    TextSpan(text: '*', style: TextStyle(color: Color(0xFFFCA5A5), fontWeight: FontWeight.w700)),
                     TextSpan(text: ' wajib'),
                   ]),
-                  style: TextStyle(fontSize: 13, color: Warna.redup),
+                  style: TextStyle(fontSize: 13, color: Warna.teksNavy),
                 ),
               ),
             ),
           ],
-          bottom: const PreferredSize(
-            preferredSize: Size.fromHeight(1),
-            child: Divider(color: Warna.garisTipis),
-          ),
         ),
         body: _memuat
             ? const Center(child: CircularProgressIndicator())
@@ -392,7 +456,7 @@ class _FormScreenState extends State<FormScreen> {
                             judul: _durasi[i].nama,
                             ket: _durasi[i].lama,
                             ket2: _durasi[i].biayaTambah > 0
-                                ? '+${rupiah(_durasi[i].biayaTambah)}/$_satuan'
+                                ? '+${rupiah(_durasi[i].biayaTambah)}/${namaSatuan(_satuan)}'
                                 : 'Tanpa biaya',
                           ),
                         ),
@@ -443,7 +507,7 @@ class _FormScreenState extends State<FormScreen> {
                                     Text(jumlahText(_jumlah, '').trim(),
                                         style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
                                     const SizedBox(width: 6),
-                                    Text(_satuan,
+                                    Text(namaSatuan(_satuan),
                                         style: const TextStyle(
                                             fontSize: 16, fontWeight: FontWeight.w600, color: Warna.redup)),
                                   ],
@@ -463,35 +527,41 @@ class _FormScreenState extends State<FormScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _satuan == 'kg'
-                        ? 'Tombol − / + mengubah 0,5 kg. Ketuk angka untuk mengetik berat hasil timbangan.'
-                        : 'Tombol − / + mengubah ${jumlahText(_langkah, _satuan)}. Ketuk angka untuk mengetik.',
+                    (_l?.bolehPecahan ?? true)
+                        ? 'Ketuk angka untuk mengetik hasil timbangan, mis. 4,85 ${namaSatuan(_satuan)}. '
+                            'Tombol − / + mengubah 0,1 ${namaSatuan(_satuan)}.'
+                        : 'Tombol − / + mengubah 1 ${namaSatuan(_satuan)}. Ketuk angka untuk mengetik.',
                     style: const TextStyle(fontSize: 13, color: Warna.redup),
                   ),
 
                   // ---------- 5. Pembayaran ----------
                   const SizedBox(height: 28),
-                  const _Judul('5. Pembayaran'),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _Opsi(
-                          dipilih: !_lunas,
-                          onTap: () => setState(() => _lunas = false),
-                          judul: 'Belum bayar',
-                          tengah: true,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _Opsi(
-                          dipilih: _lunas,
-                          onTap: () => setState(() => _lunas = true),
-                          judul: 'Lunas',
-                          tengah: true,
-                        ),
-                      ),
-                    ],
+                  const _Judul('5. Metode pembayaran'),
+                  LayoutBuilder(
+                    builder: (context, c) {
+                      final lebar = (c.maxWidth - 10) / 2;
+                      return Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          for (final m in const [null, 'tunai', 'qris', 'transfer'])
+                            SizedBox(
+                              width: lebar,
+                              child: _Opsi(
+                                dipilih: _metode == m,
+                                onTap: () => setState(() => _metode = m),
+                                judul: _namaMetode(m),
+                                tengah: true,
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _lunas ? 'Nota dicatat lunas dengan ${_namaMetode(_metode)}.' : 'Pelanggan membayar saat mengambil cucian.',
+                    style: const TextStyle(fontSize: 13, color: Warna.redup),
                   ),
 
                   // ---------- Catatan ----------
@@ -526,7 +596,7 @@ class _FormScreenState extends State<FormScreen> {
                           textBaseline: TextBaseline.alphabetic,
                           children: [
                             Expanded(
-                              child: Text('${jumlahText(_jumlah, _satuan)} × ${rupiah(_hargaSatuan)}',
+                              child: Text('${jumlahText(_jumlah, namaSatuan(_satuan))} × ${rupiah(_hargaSatuan)}',
                                   style: const TextStyle(fontSize: 14, color: Warna.redup)),
                             ),
                             Semantics(
@@ -538,7 +608,7 @@ class _FormScreenState extends State<FormScreen> {
                         ),
                         const SizedBox(height: 10),
                         FilledButton(
-                          onPressed: _bisaSimpan ? _simpan : null,
+                          onPressed: _bisaSimpan ? _lihatRingkasan : null,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -550,7 +620,7 @@ class _FormScreenState extends State<FormScreen> {
                                 ),
                                 const SizedBox(width: 10),
                               ],
-                              Text(_menyimpan ? 'Menyimpan…' : (_edit ? 'Simpan perubahan' : 'Simpan nota')),
+                              Text(_menyimpan ? 'Menyimpan…' : 'Lihat ringkasan'),
                             ],
                           ),
                         ),
@@ -602,7 +672,7 @@ class _FormScreenState extends State<FormScreen> {
                     dipilih: x.id == _layananId,
                     onTap: () => _pilihLayanan(x),
                     judul: x.nama,
-                    ket: '${rupiah(x.harga)}/${x.satuan}',
+                    ket: '${rupiah(x.harga)}/${namaSatuan(x.satuan)}',
                   ),
                 ),
             ],
@@ -895,6 +965,98 @@ class _LembarKonfirmasi extends StatelessWidget {
               style: TextButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               onPressed: () => Navigator.pop(context, false),
               child: Text(batal),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Ringkasan sebelum menyimpan. Mengembalikan true kalau kasir menekan tombol simpan.
+class _LembarRingkasan extends StatelessWidget {
+  const _LembarRingkasan({
+    required this.judul,
+    required this.baris,
+    required this.total,
+    required this.tombol,
+  });
+
+  final String judul;
+  final List<(String, String)> baris;
+  final String total;
+  final String tombol;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(judul, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            const Text('Periksa sebelum menyimpan.', style: TextStyle(fontSize: 14, color: Warna.redup)),
+            const SizedBox(height: 12),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (final (label, nilai) in baris)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Warna.pemisah))),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label, style: const TextStyle(fontSize: 14, color: Warna.redup)),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(nilai,
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Expanded(child: Text('Total bayar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                Text(total, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Warna.navy)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Warna.biruMuda, borderRadius: BorderRadius.circular(12)),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 18, color: Warna.biruTinta),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Harga dikunci saat transaksi disimpan. Kalau harga layanan naik nanti, nota ini tidak ikut berubah.',
+                      style: TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF1E3A5F)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tombol)),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Ubah data'),
             ),
           ],
         ),
