@@ -17,7 +17,7 @@ File di `supabase/migrations/` dijalankan berurutan di SQL Editor. Semuanya aman
 | `0007_peran_pengeluaran_laporan.sql` | Semua isi Tahap 2 di bawah |
 | `0008_arsip_pelanggan_berat_desimal.sql` | `pelanggan.aktif` (arsip), `transaksi.jumlah` jadi `numeric(7,2)`, view `v_pelanggan` |
 
-Database live sudah berada di keadaan yang sama dengan hasil 0001–0007. Di riwayat migrasi Supabase, perubahan 24 Nov tercatat dengan nama `tahap2_peran_pengeluaran_laporan`, `rapikan_nomor_wa_62`, dan `selaraskan_dengan_aplikasi`. Isinya sama dengan file 0007. Migrasi 25 Nov tercatat sebagai `arsip_pelanggan_berat_desimal` (= file 0008).
+Database live sudah berada di keadaan yang sama dengan hasil 0001–0008. Di riwayat migrasi Supabase, perubahan 24 Nov tercatat dengan nama `tahap2_peran_pengeluaran_laporan`, `rapikan_nomor_wa_62`, dan `selaraskan_dengan_aplikasi`. Isinya sama dengan file 0007. Migrasi 25 Nov tercatat sebagai `arsip_pelanggan_berat_desimal` (= file 0008).
 
 ## Peran
 
