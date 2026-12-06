@@ -122,7 +122,7 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     if (t.status == StatusCucian.selesai) {
       if (t.lunas) {
-        await _serahkan(bayarSekarang: false);
+        await _serahkan();
         return;
       }
       final pilihan = await showModalBottomSheet<String>(
