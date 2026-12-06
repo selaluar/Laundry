@@ -15,6 +15,9 @@ dependencies:
   intl: any  # versinya mengikuti flutter_localizations
   google_fonts: ^6.2.1
   url_launcher: ^6.3.0
+  shared_preferences: ^2.3.0
+  permission_handler: ^11.3.1
+  print_bluetooth_thermal: ^1.1.4
 
 dev_dependencies:
   flutter_test:

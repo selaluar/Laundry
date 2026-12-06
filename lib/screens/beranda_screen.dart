@@ -128,9 +128,9 @@ class _BerandaScreenState extends State<BerandaScreen> {
         children: [
           _Kepala(staf: widget.staf, sekarang: sekarang, onPengaturan: widget.onPengaturan),
           Transform.translate(
-            offset: const Offset(0, -44),
+            offset: Offset.zero,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -332,10 +332,12 @@ class _Kepala extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final peran = staf.pemilik ? 'Pemilik' : 'Kasir';
-    final nama = staf.nama.trim().isEmpty ? peran : '${staf.nama} ($peran)';
+    final nama = staf.nama.trim().isEmpty || staf.nama.trim().toLowerCase() == peran.toLowerCase()
+        ? peran
+        : '${staf.nama} ($peran)';
     return Container(
       color: Warna.navy,
-      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 20, 20, 64),
+      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 20, 20, 24),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

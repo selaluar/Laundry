@@ -413,7 +413,7 @@ class _FormScreenState extends State<FormScreen> {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  const _Label('Nomor WhatsApp', keterangan: '(disarankan)'),
+                  const _Label('Nomor WhatsApp'),
                   TextField(
                     controller: _wa,
                     focusNode: _fokusWa,

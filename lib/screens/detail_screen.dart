@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/laundry_repository.dart';
+import '../data/struk_printer.dart';
 import '../models/models.dart';
 import '../theme.dart';
 import '../utils/format.dart';
@@ -38,7 +39,7 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void initState() {
     super.initState();
-    _muat().then((_) => _tawarkanKonfirmasi());
+    _muat().then((_) => _setelahDimuat());
     // teks "harus selesai ... lagi" diperbarui tiap 30 detik
     _detak = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() => _sekarang = DateTime.now());
@@ -227,6 +228,35 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
+  PengaturanPrinter _printer = const PengaturanPrinter();
+  bool _mencetak = false;
+
+  Future<void> _setelahDimuat() async {
+    final p = await StrukPrinter.muat();
+    if (!mounted) return;
+    setState(() => _printer = p);
+    // Transaksi baru: cetak otomatis dulu (kalau dinyalakan), lalu tawarkan kirim WA.
+    if (widget.tawarkanKonfirmasi && p.siap && p.otomatis && StrukPrinter.didukung) {
+      await _cetakStruk();
+    }
+    await _tawarkanKonfirmasi();
+  }
+
+  Future<void> _cetakStruk() async {
+    final t = _t;
+    if (t == null || _mencetak) return;
+    setState(() => _mencetak = true);
+    _pesan('Mencetak struk nota #${t.nota}…');
+    PengaturanToko? toko;
+    try {
+      toko = await _repo.pengaturanToko();
+    } catch (_) {}
+    final galat = await StrukPrinter.kirim(StrukPrinter.struk(t, toko, kertas: _printer.kertas), _printer);
+    if (!mounted) return;
+    setState(() => _mencetak = false);
+    _pesan(galat ?? 'Struk nota #${t.nota} tercetak.');
+  }
+
   Future<void> _tawarkanKonfirmasi() async {
     final t = _t;
     if (!widget.tawarkanKonfirmasi || !mounted || t == null) return;
@@ -276,6 +306,12 @@ class _DetailScreenState extends State<DetailScreen> {
         title: Text(t == null ? 'Nota' : 'Nota #${t.nota}'),
         actions: [
           if (t != null && !t.dibatalkan) ...[
+            if (_printer.aktif)
+              IconButton(
+                tooltip: 'Cetak struk',
+                onPressed: _mencetak ? null : _cetakStruk,
+                icon: const Icon(Icons.print_outlined, color: Colors.white),
+              ),
             IconButton(
               tooltip: 'Ubah nota',
               onPressed: _ubah,

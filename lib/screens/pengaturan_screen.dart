@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../data/laundry_repository.dart';
+import '../data/struk_printer.dart';
 import '../models/models.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import 'kelola_layanan_screen.dart';
+import 'printer_screen.dart';
 import 'staf_screen.dart';
 
 /// Pengaturan (prototipe F): profil usaha, layanan & harga, akun & staf,
@@ -23,6 +25,7 @@ class PengaturanScreen extends StatefulWidget {
 class _PengaturanScreenState extends State<PengaturanScreen> {
   final _repo = LaundryRepository();
   PengaturanToko? _toko;
+  PengaturanPrinter _printer = const PengaturanPrinter();
   bool _memuat = true;
 
   bool get _pemilik => widget.staf.pemilik;
@@ -34,6 +37,9 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
   }
 
   Future<void> _muat() async {
+    StrukPrinter.muat().then((p) {
+      if (mounted) setState(() => _printer = p);
+    });
     try {
       final t = await _repo.pengaturanToko();
       if (!mounted) return;
@@ -191,8 +197,14 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
                 _Baris(
                   ikon: Icons.print_outlined,
                   judul: 'Printer struk',
-                  ket: 'Segera hadir',
-                  onTap: () => _segera('Cetak struk ke printer Bluetooth'),
+                  ket: !_printer.aktif
+                      ? 'Nonaktif'
+                      : ((_printer.mac ?? '').isEmpty ? 'Aktif · printer belum dipilih' : 'Aktif · ${_printer.nama}'),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrinterScreen()));
+                    final p = await StrukPrinter.muat();
+                    if (mounted) setState(() => _printer = p);
+                  },
                 ),
                 _Baris(
                   ikon: Icons.dark_mode_outlined,

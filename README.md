@@ -163,8 +163,18 @@ ditulis dengan teks, bukan hanya warna.
 | Pengeluaran | Catat uang keluar (kategori, nominal, hari ini/kemarin), batalkan dengan alasan. Kasir membukanya dari menu bawah, pemilik dari Beranda |
 | Pengaturan (ikon gerigi) | Profil usaha, layanan & harga, akun & staf, contoh pesan WA, ganti kata sandi, bantuan, keluar |
 
-Tema gelap, printer struk, foto nota pengeluaran, dan ekspor Excel ditandai
-"segera hadir".
+Tema gelap, foto nota pengeluaran, dan ekspor Excel ditandai "segera hadir".
+
+### Printer struk (Bluetooth, khusus Android)
+Pengaturan → **Printer struk**: nyalakan/matikan fitur, pilih printer thermal
+yang sudah dipasangkan di Bluetooth HP, ukuran kertas 58/80 mm, cetak otomatis
+setiap transaksi baru, dan tes cetak. Saat aktif, tombol cetak muncul di
+halaman detail nota. Pengaturan ini disimpan per HP.
+
+Salin manifest yang sudah berisi izin internet, WhatsApp, dan Bluetooth:
+```powershell
+Copy-Item docs\AndroidManifest.xml android\app\src\main\AndroidManifest.xml -Force
+```
 
 Folder `desain/logo` berisi logo dan ikon aplikasi.
 
@@ -176,4 +186,4 @@ Folder `desain/logo` berisi logo dan ikon aplikasi.
 - Mengubah template pesan WA dari aplikasi
 - Login dengan akun Google, lewat Google Cloud Console (OAuth) + Supabase Auth
 - Notifikasi ke HP saat cucian lewat target, lewat Firebase Cloud Messaging
-- Cetak struk ke printer bluetooth, tema gelap
+- Tema gelap
