@@ -337,21 +337,20 @@ class _Kepala extends StatelessWidget {
         : '${staf.nama} ($peran)';
     return Container(
       color: Warna.navy,
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 12, 12, 12),
+      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 20, 20, 24),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(tanggalPanjang(sekarang), style: const TextStyle(fontSize: 13, color: Warna.teksNavy)),
+                const SizedBox(height: 4),
                 const Text('Laundry Isih Express',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-                const SizedBox(height: 2),
-                Text('${tanggalPanjang(sekarang)} · $nama',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Warna.teksNavy)),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white)),
+                const SizedBox(height: 4),
+                Text('Masuk sebagai $nama', style: const TextStyle(fontSize: 13, color: Warna.teksNavy)),
               ],
             ),
           ),
@@ -361,7 +360,7 @@ class _Kepala extends StatelessWidget {
             style: IconButton.styleFrom(
               backgroundColor: const Color(0x1FFFFFFF),
               foregroundColor: Colors.white,
-              fixedSize: const Size(40, 40),
+              fixedSize: const Size(44, 44),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             icon: const Icon(Icons.settings_outlined),
