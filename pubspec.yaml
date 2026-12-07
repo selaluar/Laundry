@@ -34,14 +34,13 @@ flutter:
 # Ikon aplikasi. Jalankan sekali: dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
   image_path: assets/ikon-aplikasi.png
-  remove_alpha_ios: true
+  min_sdk_android: 21
+  adaptive_icon_background: "#F2FAFD"
+  adaptive_icon_foreground: assets/ikon-foreground.png
   web:
     generate: true
     image_path: assets/ikon-aplikasi.png
-    background_color: "#EAF7FD"
-    theme_color: "#0B5CAD"
-  windows:
-    generate: true
-    image_path: assets/ikon-aplikasi.png
+    background_color: "#F2FAFD"
+    theme_color: "#0F2C59"

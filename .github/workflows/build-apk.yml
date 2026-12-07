@@ -29,11 +29,14 @@ jobs:
 
       - name: Siapkan folder Android
         run: |
-          flutter create --org com.jemur --project-name jemur_laundry --platforms=android .
+          flutter create --org com.jemur --project-name jemur_laundry --platforms=android,web .
           cp docs/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
 
       - name: Ambil paket
         run: flutter pub get
+
+      - name: Pasang logo sebagai ikon aplikasi
+        run: dart run flutter_launcher_icons
 
       - name: Periksa kode
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
