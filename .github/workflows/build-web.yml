@@ -42,7 +42,20 @@ jobs:
         run: flutter pub get
 
       - name: Pasang logo sebagai ikon web
-        run: dart run flutter_launcher_icons
+        run: |
+          # Hanya ikon web (folder android tidak ada di build ini)
+          cat > ikon-web.yaml <<'EOF'
+          flutter_launcher_icons:
+            android: false
+            ios: false
+            image_path: assets/ikon-aplikasi.png
+            web:
+              generate: true
+              image_path: assets/ikon-aplikasi.png
+              background_color: "#F2FAFD"
+              theme_color: "#0F2C59"
+          EOF
+          dart run flutter_launcher_icons -f ikon-web.yaml
 
       - name: Buat versi web
         run: |
