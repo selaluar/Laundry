@@ -1,0 +1,65 @@
+# Menerbitkan aplikasi versi web ke GitHub Pages setiap ada perubahan di main.
+# Isinya sama dengan APK (kode lib/ yang sama, Supabase yang sama).
+# Alamatnya: https://selaluar.github.io/Laundry/
+name: Terbitkan Web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Siapkan folder web
+        run: |
+          flutter create --org com.jemur --project-name jemur_laundry --platforms=web .
+          # Nama di tab browser dan saat dipasang sebagai aplikasi, sama dengan APK
+          sed -i 's|<title>.*</title>|<title>Laundry Isih Express</title>|' web/index.html
+          sed -i 's|content="A new Flutter project."|content="Aplikasi kasir Laundry Isih Express"|' web/index.html
+          sed -i 's|apple-mobile-web-app-title" content="[^"]*"|apple-mobile-web-app-title" content="Laundry Isih Express"|' web/index.html
+          sed -i 's|"name": "[^"]*"|"name": "Laundry Isih Express"|; s|"short_name": "[^"]*"|"short_name": "Laundry"|; s|"description": "[^"]*"|"description": "Aplikasi kasir Laundry Isih Express"|' web/manifest.json
+
+      - name: Ambil paket
+        run: flutter pub get
+
+      - name: Pasang logo sebagai ikon web
+        run: dart run flutter_launcher_icons
+
+      - name: Buat versi web
+        run: |
+          flutter build web --release --base-href /Laundry/
+          # Muat ulang halaman di alamat mana pun tetap membuka aplikasi
+          cp build/web/index.html build/web/404.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
