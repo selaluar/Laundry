@@ -314,6 +314,7 @@ class _FormProfil extends StatefulWidget {
 
 class _FormProfilState extends State<_FormProfil> {
   final _repo = LaundryRepository();
+  late final _nama = TextEditingController(text: widget.toko?.namaToko ?? '');
   late final _alamat = TextEditingController(text: widget.toko?.alamat ?? '');
   late final _wa = TextEditingController(text: widget.toko?.noWa ?? '');
   late final _jam = TextEditingController(text: widget.toko?.jamBuka ?? '');
@@ -322,6 +323,7 @@ class _FormProfilState extends State<_FormProfil> {
 
   @override
   void dispose() {
+    _nama.dispose();
     _alamat.dispose();
     _wa.dispose();
     _jam.dispose();
@@ -329,6 +331,10 @@ class _FormProfilState extends State<_FormProfil> {
   }
 
   Future<void> _simpan() async {
+    if (_nama.text.trim().isEmpty) {
+      setState(() => _galat = 'Nama toko wajib diisi.');
+      return;
+    }
     final d = _wa.text.replaceAll(RegExp(r'\D'), '');
     if (d.isNotEmpty && d.length < 10) {
       setState(() => _galat = 'Nomor WA terlalu pendek. Contoh: 0812-3456-7890.');
@@ -339,7 +345,7 @@ class _FormProfilState extends State<_FormProfil> {
       _galat = null;
     });
     try {
-      await _repo.simpanProfilToko(alamat: _alamat.text, noWa: _wa.text, jamBuka: _jam.text);
+      await _repo.simpanProfilToko(namaToko: _nama.text, alamat: _alamat.text, noWa: _wa.text, jamBuka: _jam.text);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       setState(() => _galat = 'Gagal menyimpan. Periksa internet, lalu coba lagi.');
@@ -358,9 +364,15 @@ class _FormProfilState extends State<_FormProfil> {
             children: [
               const Text('Ubah profil usaha', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              const Text('Ditampilkan di pesan WhatsApp untuk pelanggan.',
+              const Text('Ditampilkan di struk, nota PDF, dan pesan WhatsApp.',
                   style: TextStyle(fontSize: 13, color: Warna.redup)),
               const SizedBox(height: 16),
+              TextField(
+                controller: _nama,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Nama toko', hintText: 'mis. Laundry Ajo'),
+              ),
+              const SizedBox(height: 12),
               TextField(
                 controller: _alamat,
                 textCapitalization: TextCapitalization.sentences,

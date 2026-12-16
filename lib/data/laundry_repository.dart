@@ -311,8 +311,9 @@ class LaundryRepository {
   }
 
   /// Hanya pemilik yang diizinkan database.
-  Future<void> simpanProfilToko({String? alamat, String? noWa, String? jamBuka}) async {
+  Future<void> simpanProfilToko({String? namaToko, String? alamat, String? noWa, String? jamBuka}) async {
     await _db.from('pengaturan_toko').update({
+      if ((namaToko ?? '').trim().isNotEmpty) 'nama_toko': namaToko!.trim(),
       'alamat': (alamat ?? '').trim().isEmpty ? null : alamat!.trim(),
       'no_wa': (noWa ?? '').trim().isEmpty ? null : noWa!.trim(),
       if ((jamBuka ?? '').trim().isNotEmpty) 'jam_buka': jamBuka!.trim(),
