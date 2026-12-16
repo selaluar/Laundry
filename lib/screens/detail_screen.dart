@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/laundry_repository.dart';
+import '../data/nota_pdf.dart';
 import '../data/struk_printer.dart';
 import '../models/models.dart';
 import '../theme.dart';
@@ -257,6 +258,27 @@ class _DetailScreenState extends State<DetailScreen> {
     _pesan(galat ?? 'Struk nota #${t.nota} tercetak.');
   }
 
+  bool _membuatPdf = false;
+
+  /// Nota PDF A4: di Android membuka lembar bagikan (simpan ke File/Drive),
+  /// di web langsung terunduh.
+  Future<void> _unduhPdf() async {
+    final t = _t;
+    if (t == null || _membuatPdf) return;
+    setState(() => _membuatPdf = true);
+    try {
+      PengaturanToko? toko;
+      try {
+        toko = await _repo.pengaturanToko();
+      } catch (_) {}
+      await NotaPdf.unduh(t, toko);
+    } catch (_) {
+      _pesan('Nota PDF gagal dibuat. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _membuatPdf = false);
+    }
+  }
+
   Future<void> _tawarkanKonfirmasi() async {
     final t = _t;
     if (!widget.tawarkanKonfirmasi || !mounted || t == null) return;
@@ -305,6 +327,12 @@ class _DetailScreenState extends State<DetailScreen> {
         titleSpacing: 0,
         title: Text(t == null ? 'Nota' : 'Nota #${t.nota}'),
         actions: [
+          if (t != null)
+            IconButton(
+              tooltip: 'Unduh nota PDF',
+              onPressed: _membuatPdf ? null : _unduhPdf,
+              icon: const Icon(Icons.picture_as_pdf_outlined, color: Colors.white),
+            ),
           if (t != null && !t.dibatalkan) ...[
             if (_printer.aktif)
               IconButton(
