@@ -282,7 +282,6 @@ class _FormLayananState extends State<_FormLayanan> {
   late String _satuan = widget.layanan?.satuan ?? 'kg';
   late String _kelompok = widget.layanan?.kelompok ?? 'kiloan';
   late bool _aktif = widget.layanan?.aktif ?? true;
-  late bool _express = widget.layanan?.bolehExpress ?? false;
   bool _memuat = false;
   String? _galat;
 
@@ -316,7 +315,6 @@ class _FormLayananState extends State<_FormLayanan> {
         satuan: _satuan,
         kelompok: _kelompok,
         aktif: _aktif,
-        bolehExpress: _express,
         urutan: widget.layanan == null ? widget.urutanBaru : null,
       );
       if (mounted) Navigator.of(context).pop(true);
@@ -380,15 +378,8 @@ class _FormLayananState extends State<_FormLayanan> {
               ),
           ],
         ),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Bisa express'),
-          subtitle: const Text('Pilihan Express (biaya tambah per satuan) muncul saat transaksi layanan ini.'),
-          value: _express,
-          onChanged: (v) => setState(() => _express = v),
-        ),
         if (!baru) ...[
+          const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Tampilkan di formulir'),
