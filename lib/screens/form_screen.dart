@@ -106,9 +106,9 @@ class _FormScreenState extends State<FormScreen> {
         _durasi = (hasil[1] as List<Durasi>).where((x) => x.aktif || x.id == _durasiId).toList();
         _pelanggan = hasil[2] as List<Pelanggan>;
         _layananId ??= _layanan.isNotEmpty ? _layanan.first.id : null;
-        // Pilihan lama pengerjaan tidak ditampilkan: harga layanan sudah termasuk
-        // pengerjaan biasa. Nota baru otomatis memakai durasi aktif yang biaya
-        // tambahnya paling kecil (idealnya Rp0). Nota lama tetap memakai durasinya.
+        // Harga layanan sudah termasuk pengerjaan biasa. Nota baru mulai dari
+        // durasi aktif yang biaya tambahnya paling kecil (Reguler, Rp0).
+        // Pilihan Express hanya muncul untuk layanan yang boleh express.
         _durasiId ??= _durasiBawaan()?.id;
         _memuat = false;
       });
@@ -127,6 +127,13 @@ class _FormScreenState extends State<FormScreen> {
   }
 
   // ---------- Nilai turunan ----------
+
+  /// Pilihan Lama pengerjaan tampil kalau layanan boleh express dan ada
+  /// lebih dari satu durasi aktif (Reguler + minimal satu Express).
+  List<Durasi> get _durasiTampil => _durasi.where((x) => x.aktif || x.id == _durasiId).toList();
+
+  bool get _tampilExpress =>
+      (_l?.bolehExpress ?? false) && _durasi.where((x) => x.aktif).length > 1;
 
   Layanan? get _l {
     for (final x in _layanan) {
@@ -210,6 +217,8 @@ class _FormScreenState extends State<FormScreen> {
   void _pilihLayanan(Layanan x) {
     setState(() {
       _layananId = x.id;
+      // layanan tanpa express selalu memakai durasi biasa
+      if (!x.bolehExpress) _durasiId = _durasiBawaan()?.id ?? _durasiId;
       if (!x.bolehPecahan) _jumlah = _jumlah.roundToDouble().clamp(1.0, 999.0);
     });
   }
@@ -299,7 +308,7 @@ class _FormScreenState extends State<FormScreen> {
         baris: [
           ('Pelanggan', _nama.text.trim()),
           ('Nomor WhatsApp', _waAngka.isEmpty ? 'Tidak diisi' : nomorRapi(_waAngka)),
-          ('Layanan', l.nama),
+          ('Layanan', d.biayaTambah > 0 ? '${l.nama} (${d.nama})' : l.nama),
           (labelJumlah(_satuan), jumlahText(_jumlah, namaSatuan(_satuan))),
           (
             'Harga',
@@ -452,6 +461,29 @@ class _FormScreenState extends State<FormScreen> {
                   const _Judul('2. Layanan'),
                   ..._kelompokLayanan(),
 
+                  // ---------- 3. Lama pengerjaan (khusus layanan express) ----------
+                  if (_tampilExpress) ...[
+                    const SizedBox(height: 28),
+                    const _Judul('3. Lama pengerjaan'),
+                    Row(
+                      children: [
+                        for (var i = 0; i < _durasiTampil.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 10),
+                          Expanded(
+                            child: _Opsi(
+                              dipilih: _durasiTampil[i].id == _durasiId,
+                              onTap: () => setState(() => _durasiId = _durasiTampil[i].id),
+                              judul: _durasiTampil[i].nama,
+                              ket: _durasiTampil[i].lama,
+                              ket2: _durasiTampil[i].biayaTambah > 0
+                                  ? '+${rupiah(_durasiTampil[i].biayaTambah)}/${namaSatuan(_satuan)}'
+                                  : 'Tanpa biaya',
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                   if (d != null) ...[
                     const SizedBox(height: 10),
                     Row(
@@ -466,7 +498,7 @@ class _FormScreenState extends State<FormScreen> {
 
                   // ---------- 3. Jumlah ----------
                   const SizedBox(height: 28),
-                  _Judul('3. ${_satuan == 'kg' ? 'Berat cucian' : labelJumlah(_satuan)}'),
+                  _Judul('${_tampilExpress ? 4 : 3}. ${_satuan == 'kg' ? 'Berat cucian' : labelJumlah(_satuan)}'),
                   Row(
                     children: [
                       _TombolLangkah(
@@ -525,7 +557,7 @@ class _FormScreenState extends State<FormScreen> {
 
                   // ---------- 5. Pembayaran ----------
                   const SizedBox(height: 28),
-                  const _Judul('4. Metode pembayaran'),
+                  _Judul('${_tampilExpress ? 5 : 4}. Metode pembayaran'),
                   LayoutBuilder(
                     builder: (context, c) {
                       final lebar = (c.maxWidth - 10) / 2;
