@@ -106,7 +106,10 @@ class _FormScreenState extends State<FormScreen> {
         _durasi = (hasil[1] as List<Durasi>).where((x) => x.aktif || x.id == _durasiId).toList();
         _pelanggan = hasil[2] as List<Pelanggan>;
         _layananId ??= _layanan.isNotEmpty ? _layanan.first.id : null;
-        _durasiId ??= _durasi.isNotEmpty ? _durasi.first.id : null;
+        // Pilihan lama pengerjaan tidak ditampilkan: harga layanan sudah termasuk
+        // pengerjaan biasa. Nota baru otomatis memakai durasi aktif yang biaya
+        // tambahnya paling kecil (idealnya Rp0). Nota lama tetap memakai durasinya.
+        _durasiId ??= _durasiBawaan()?.id;
         _memuat = false;
       });
     } catch (_) {
@@ -114,6 +117,13 @@ class _FormScreenState extends State<FormScreen> {
       setState(() => _memuat = false);
       _pesan('Gagal memuat daftar layanan. Periksa koneksi internet.');
     }
+  }
+
+  Durasi? _durasiBawaan() {
+    final aktif = _durasi.where((x) => x.aktif).toList();
+    if (aktif.isEmpty) return null;
+    aktif.sort((a, b) => a.biayaTambah.compareTo(b.biayaTambah));
+    return aktif.first;
   }
 
   // ---------- Nilai turunan ----------
@@ -289,7 +299,7 @@ class _FormScreenState extends State<FormScreen> {
         baris: [
           ('Pelanggan', _nama.text.trim()),
           ('Nomor WhatsApp', _waAngka.isEmpty ? 'Tidak diisi' : nomorRapi(_waAngka)),
-          ('Layanan', '${l.nama} (${d.nama})'),
+          ('Layanan', l.nama),
           (labelJumlah(_satuan), jumlahText(_jumlah, namaSatuan(_satuan))),
           (
             'Harga',
@@ -442,27 +452,6 @@ class _FormScreenState extends State<FormScreen> {
                   const _Judul('2. Layanan'),
                   ..._kelompokLayanan(),
 
-                  // ---------- 3. Lama pengerjaan ----------
-                  const SizedBox(height: 28),
-                  const _Judul('3. Lama pengerjaan'),
-                  Row(
-                    children: [
-                      for (var i = 0; i < _durasi.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 10),
-                        Expanded(
-                          child: _Opsi(
-                            dipilih: _durasi[i].id == _durasiId,
-                            onTap: () => setState(() => _durasiId = _durasi[i].id),
-                            judul: _durasi[i].nama,
-                            ket: _durasi[i].lama,
-                            ket2: _durasi[i].biayaTambah > 0
-                                ? '+${rupiah(_durasi[i].biayaTambah)}/${namaSatuan(_satuan)}'
-                                : 'Tanpa biaya',
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
                   if (d != null) ...[
                     const SizedBox(height: 10),
                     Row(
@@ -475,9 +464,9 @@ class _FormScreenState extends State<FormScreen> {
                     ),
                   ],
 
-                  // ---------- 4. Jumlah ----------
+                  // ---------- 3. Jumlah ----------
                   const SizedBox(height: 28),
-                  _Judul('4. ${_satuan == 'kg' ? 'Berat cucian' : labelJumlah(_satuan)}'),
+                  _Judul('3. ${_satuan == 'kg' ? 'Berat cucian' : labelJumlah(_satuan)}'),
                   Row(
                     children: [
                       _TombolLangkah(
@@ -536,7 +525,7 @@ class _FormScreenState extends State<FormScreen> {
 
                   // ---------- 5. Pembayaran ----------
                   const SizedBox(height: 28),
-                  const _Judul('5. Metode pembayaran'),
+                  const _Judul('4. Metode pembayaran'),
                   LayoutBuilder(
                     builder: (context, c) {
                       final lebar = (c.maxWidth - 10) / 2;
