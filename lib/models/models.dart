@@ -23,6 +23,7 @@ class Layanan {
     this.aktif = true,
     this.urutan = 0,
     this.kelompok,
+    this.bolehExpress = false,
   });
 
   final int id;
@@ -48,6 +49,9 @@ class Layanan {
 
   String get namaKelompok => pilihanKelompok[kelompok] ?? 'Layanan lain';
 
+  /// true = pilihan Express (biaya tambah per satuan) muncul saat transaksi.
+  final bool bolehExpress;
+
   /// Berat & luas boleh desimal (mis. 4,85 kg); yang lain dihitung per buah.
   bool get bolehPecahan => satuan == 'kg' || satuan == 'm2';
 
@@ -60,6 +64,7 @@ class Layanan {
         aktif: (m['aktif'] as bool?) ?? true,
         urutan: (m['urutan'] as num?)?.toInt() ?? 0,
         kelompok: m['kelompok'] as String?,
+        bolehExpress: (m['boleh_express'] as bool?) ?? false,
       );
 }
 
