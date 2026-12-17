@@ -35,9 +35,11 @@ class LaundryRepository {
     required String satuan,
     required bool aktif,
     String? kelompok,
+    bool? bolehExpress,
     int? urutan,
   }) async {
     final data = <String, dynamic>{'nama': nama, 'harga': harga, 'satuan': satuan, 'aktif': aktif};
+    if (bolehExpress != null) data['boleh_express'] = bolehExpress;
     if (kelompok != null) data['kelompok'] = kelompok;
     if (urutan != null) data['urutan'] = urutan;
     if (id == null) {
