@@ -356,8 +356,6 @@ class _FormScreenState extends State<FormScreen> {
   @override
   Widget build(BuildContext context) {
     final t = widget.transaksi;
-    final mulai = t?.masukAt ?? DateTime.now();
-    final d = _d;
     final waGalat = _sentuhWa && _waSalah;
     final saran = _saran;
 
@@ -452,18 +450,6 @@ class _FormScreenState extends State<FormScreen> {
                   const SizedBox(height: 28),
                   const _Judul('2. Layanan'),
                   ..._kelompokLayanan(),
-
-                  if (d != null) ...[
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        const Icon(Icons.schedule_rounded, size: 15, color: Warna.redup),
-                        const SizedBox(width: 6),
-                        Text('Perkiraan selesai: ${waktuRelatif(mulai.add(Duration(hours: d.jam)), DateTime.now())}',
-                            style: const TextStyle(fontSize: 13, color: Warna.redup, fontWeight: FontWeight.w500)),
-                      ],
-                    ),
-                  ],
 
                   // ---------- 3. Jumlah ----------
                   const SizedBox(height: 28),
